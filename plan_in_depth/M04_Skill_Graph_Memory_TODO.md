@@ -1,9 +1,9 @@
 # M04 — TODO · Candidate Skill Graph & Memory Core
 
 
-> **Completion: 95%** — 25 of 28 functional requirements met, 3 partially. Three requirements are declared and unfed: the semantic tier's fields, its versioning and its failure signatures all exist and are read, and nothing writes a `MemoryFact` because the nightly distiller is not built. The skill graph has had a screen since 2026-10-03 (`/skills` in the shell); the spec's six UI moments sit outside the FR table, so this figure does not count them either way.
+> **Completion: 98%** — 27 of 28 functional requirements met, 1 partially. The distiller was built on 2026-12-02 (`distill.py`, `jobs/distill.py`): the one writer of `MemoryFact`, behind §6.6b's four screens, so semantic facts are now written, versioned with their model, prompt and embedder (FR-4.11) and evidence-linked as real spans (FR-4.19). FR-4.10 stays partial: the tiers are fed, but the hybrid retrieval score is not built, and no embedder is configured to give it its main term. The skill graph has had a screen since 2026-10-03 (`/skills` in the shell); the spec's six UI moments sit outside the FR table, so this figure does not count them either way.
 >
-> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04 and 2026-10-17: unchanged, the distiller is still not built. One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
+> _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04 and 2026-10-17: unchanged, the distiller is still not built; re-checked 2026-12-02: the distiller is built (95% → 98%). One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
 
 Running list for **M04 Candidate Skill Graph & Memory Core**.
 Spec: [M04_Skill_Graph_Memory.md](M04_Skill_Graph_Memory.md)
@@ -200,23 +200,42 @@ origin channel stamped at capture, and a privacy filter before storage.
 | | |
 |---|---|
 | Status | **Built.** FR coverage was audited on 2026-08-28 (the header's counts) and re-checked on 2026-10-04 and 2026-10-17. The per-requirement table was never written into this file, and the §13 acceptance gates have not been walked one by one |
-| Backend tests passing | **170** |
+| Backend tests passing | **198** |
 | Release gates (`-m gate`) | **16** |
 | Frontend | **`/skills`** — the skill graph, mounted in the shell (2026-10-03) |
 
-*Counted 2026-10-17 by running the suite, not by reading this file.*
+*Counted 2026-12-02 by running the suite, not by reading this file.*
 
 > **Re-checked 2026-10-17:** the semantic tier is still unfed. `MemoryFact`
 > has readers (`service.py`) and no writer, because the nightly distiller does
 > not exist — so the header's three partial requirements stand.
+>
+> **2026-12-02 — the distiller.** `distill.py` reads one quiet session (its
+> transcripts and scored observations), asks the platform's `extraction` tier
+> for at most five facts under a per-call schema whose turn and concept ids are
+> enums of that session's own, and stores only what passes: the quote must be a
+> verbatim span the platform's resolver accepts, the sentence may carry no digit
+> or proper noun its cited turns do not, and a fact the student deleted is not
+> re-derived (30 days; never after twice). Every run is a `DistillationRun` row
+> — `written`, `nothing_to_say`, `all_rejected` (EC-4.23's alert), `no_model`,
+> `no_consent`, `no_evidence`, `capped` — with each refusal's screen recorded and
+> none of the student's words. A new fact supersedes the last one of its kind
+> about the same concepts; facts reach the interviewer through the profile
+> summary's top five. `jobs/distill.py` distils every session quiet for 30
+> minutes and never twice; 40 runs per student per month. The communication
+> fingerprint is not asked for: its measures are M11/M17's, not a transcript's.
+> Deleting a student's memory deletes their runs too. `tests/test_distill.py`.
 
 ---
 
 ## 2. Next
 
-1. **The nightly distiller** — the one writer `MemoryFact` lacks. It completes
-   the three partial requirements (the semantic tier's fields, its versioning,
-   its failure signatures), which is what stands between M04 and 100% of §4.
+1. ✅ ~~The nightly distiller~~ — built 2026-12-02 (above). **Schedule
+   `jobs/distill.py` nightly**; without a model key every run records `no_model`.
+1a. **Hybrid retrieval (FR-4.10)** — §6.6's score over facts, and an embedder to
+   give it its 0.45 term. The last requirement between M04 and 100% of §4.
+1b. Facts are not yet shown to the student, with the ✕ that suppresses them
+   (§8, §15.9): the suppression is honoured, the screen is not built.
 2. **Walk the §13 acceptance gates** one at a time and write what each needs here.
 3. The two scouting items above (RRF for recall, contradiction detection),
    once the distiller exists to feed them.
