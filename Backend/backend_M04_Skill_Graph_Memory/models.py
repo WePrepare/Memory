@@ -482,6 +482,33 @@ class MemoryFact(SQLModel, table=True):
     delete_count: int = 0
 
 
+class DistillationRun(SQLModel, table=True):
+    """One pass of the distiller over one session (§6.6b), 2026-12-02.
+
+    Rejections are RECORDED, not silently dropped: a run that quietly writes
+    nothing is a gap in tomorrow's interview that nobody notices (EC-4.23).
+    One row per (candidate, session) attempt; the job never distils a session
+    twice once it has a finished run.
+    """
+
+    __tablename__ = "m04_distillation_runs"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    candidate_id: uuid.UUID = Field(index=True)
+    session_id: uuid.UUID = Field(index=True)
+    started_at: datetime = Field(default_factory=utcnow, index=True)
+    #: written · nothing_to_say · all_rejected · no_model · no_consent ·
+    #: no_evidence · capped · error. `all_rejected` is the P1 alert.
+    status: str = Field(default="error", index=True)
+    model: str = ""
+    prompt_version: str = ""
+    facts_written: int = 0
+    #: Each refused candidate fact: its kind, the screen that refused it, and
+    #: the terms or ids that failed — never the student's text.
+    rejected: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    note: str = ""
+
+
 class ProfileSummary(SQLModel, table=True):
     """The working tier: what an interviewer agent gets at session start.
 
