@@ -2,7 +2,7 @@
   "module": "M04",
   "name": "Skill Graph & MNEMOS Memory",
   "spec": "plan_in_depth/M04_Skill_Graph_Memory.md",
-  "repo": "https://github.com/MNEMOS-PREP/Memory",
+  "repo": "https://github.com/WePrepare/Memory",
   "owner": "E3",
   "phase": "1",
   "ports": {
@@ -11,7 +11,7 @@
     "ops": 8304
   },
   "core": {
-    "repo": "https://github.com/MNEMOS-PREP/Platform_Core",
+    "repo": "https://github.com/WePrepare/Platform_Core",
     "version": "v0.10.0"
   },
 
