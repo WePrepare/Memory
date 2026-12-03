@@ -1,6 +1,6 @@
 ===============================================================================
   M04 — SKILL GRAPH & MNEMOS MEMORY · DEPENDENCIES
-  Repo: https://github.com/MNEMOS-PREP/Memory
+  Repo: https://github.com/WePrepare/Memory
   Spec: plan_in_depth/M04_Skill_Graph_Memory.md
   Last updated: 2026-08-15
 ===============================================================================
@@ -66,9 +66,9 @@ TWO RULES FOR ANYONE CONSUMING US
 
 SHARED PLATFORM CODE  —  a versioned dependency, not a copy
 -------------------------------------------------------------------------------
-    https://github.com/MNEMOS-PREP/Platform_Core   (public)   pinned at v0.6.0
+    https://github.com/WePrepare/Platform_Core   (public)   pinned at v0.6.0
 
-  Backend    ai-core @ git+https://github.com/MNEMOS-PREP/Platform_Core@v0.6.0#subdirectory=python
+  Backend    ai-core @ git+https://github.com/WePrepare/Platform_Core@v0.6.0#subdirectory=python
 
 v0.3.0 is the version that carries the two contracts this module is not
 allowed to own:

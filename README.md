@@ -1,6 +1,6 @@
 # M04 — Skill Graph & MNEMOS Memory
 
-Part of the [AI Interviewer](https://github.com/MNEMOS-PREP) platform. **This
+Part of the [AI Interviewer](https://github.com/WePrepare) platform. **This
 repo holds one module.** It clones, installs and runs on its own — you do not
 need the other eighteen to work on it, and this one needs them less than most:
 M04 is the root of the dependency graph. Eighteen modules read it and it reads
@@ -212,10 +212,10 @@ Arithmetic you can only reach through a web request does not get checked.
 ## Shared code is a dependency, not a copy
 
 ```
-ai-core    git+https://github.com/MNEMOS-PREP/Platform_Core@v0.11.0#subdirectory=python
+ai-core    git+https://github.com/WePrepare/Platform_Core@v0.11.0#subdirectory=python
 ```
 
-[Platform_Core](https://github.com/MNEMOS-PREP/Platform_Core) (v0.11.0 today)
+[Platform_Core](https://github.com/WePrepare/Platform_Core) (v0.11.0 today)
 carries the contracts M04 is not allowed to own, because more than one module
 speaks them — the two below since v0.3.0, and the guard on every route
 (`ai_core.guard`) since v0.10.0, which reads a student named in the query as
