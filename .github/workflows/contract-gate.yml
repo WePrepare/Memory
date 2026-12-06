@@ -15,7 +15,7 @@ jobs:
       install: pip install ./Backend
       python_version: "3.11"
     secrets:
-      # Platform_Core (private) is installed from git with this read-only token, as in ci.yml. The same token
-      # also reads Deployment_Analysis, so it must be allowed to read that repo too.
+      # Platform_Core (private) is installed from git with the same read-only token as ci.yml.
       READ_TOKEN: ${{ secrets.WEPREPARE_READ_TOKEN }}
-      DEPLOYMENT_ANALYSIS_TOKEN: ${{ secrets.WEPREPARE_READ_TOKEN }}
+      # A separate token, read-only on WePrepare/Deployment_Analysis only, to fetch the gate and its baseline.
+      DEPLOYMENT_ANALYSIS_TOKEN: ${{ secrets.DEPLOYMENT_ANALYSIS_TOKEN }}
