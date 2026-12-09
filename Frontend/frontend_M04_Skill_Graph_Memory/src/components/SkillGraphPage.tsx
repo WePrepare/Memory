@@ -162,6 +162,16 @@ function Row({
           checked since 6 Oct") has to fit beside the name, or the bar drops
           onto a line of its own and the column stops reading as one. */}
       <MasteryBar value={row} width="w-36 sm:w-40" labelWidth="sm:w-56" onClick={onOpen} />
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open ${row.name}`}
+        className={`-mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors ${
+          open ? "text-brand" : "text-ink-faint hover:bg-surface-sunken hover:text-ink"
+        }`}
+      >
+        <Icon name="chevronRight" size={16} />
+      </button>
       {move && (
         <span className="w-full text-xs sm:w-auto">
           <MoveNote move={move} />
@@ -232,7 +242,8 @@ export function SkillGraphPage() {
     const next = new URLSearchParams(params);
     if (id) next.set("concept", id);
     else next.delete("concept");
-    setParams(next, { replace: true });
+    // Opening a topic is not a new page: stay where the student was (2026-12-10).
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   const latest = rows.reduce<string | null>(
