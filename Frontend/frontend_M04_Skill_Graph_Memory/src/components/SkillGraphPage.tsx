@@ -330,7 +330,7 @@ export function SkillGraphPage() {
             <ol className="mt-4 space-y-2">
               {bottlenecks.data.bottlenecks.slice(0, 3).map((b, i) => (
                 <li key={b.concept_id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-mono text-xs text-ink-faint">{i + 1}</span>
+                  <span className="text-xs tabular-nums text-ink-faint">{i + 1}</span>
                   <button
                     type="button"
                     onClick={() => open(b.concept_id)}
@@ -400,7 +400,7 @@ export function SkillGraphPage() {
           <EvidenceDrawer candidate={candidate} row={openRow} rows={rows} onClose={() => open(null)} />
         ) : (
           rows.length > 0 && (
-            <p className="hidden rounded-panel border border-dashed border-line p-5 text-sm text-ink-faint xl:block">
+            <p className="hidden rounded-panel border border-line p-5 text-sm text-ink-faint xl:block">
               Open any topic to see your answers on it, and how to get better.
             </p>
           )
