@@ -63,44 +63,77 @@ def test_default_weights_are_the_spec_and_sum_to_one():
 
 
 def test_score_is_the_documented_formula(session, candidate_id):
-    _fact(session, candidate_id, "collisions make lookups linear", days=21, importance=0.9,
-          concepts=["concept:hashing", "concept:big-o"])
+    _fact(
+        session,
+        candidate_id,
+        "collisions make lookups linear",
+        days=21,
+        importance=0.9,
+        concepts=["concept:hashing", "concept:big-o"],
+    )
     [hit] = retrieval.recall(
-        session, candidate_id, "collisions make lookups linear",
-        concept_ids=["concept:hashing"], now=NOW,
+        session,
+        candidate_id,
+        "collisions make lookups linear",
+        concept_ids=["concept:hashing"],
+        now=NOW,
     )
     p = hit.parts
     assert p["similarity"] == pytest.approx(1.0, abs=1e-6)
     assert p["recency"] == pytest.approx(0.36787944, abs=1e-6)  # exp(-21/21)
     assert p["importance"] == 0.9 and p["concepts"] == 1.0
-    assert hit.score == pytest.approx(0.45 * 1 + 0.20 * 0.36787944 + 0.20 * 0.9 + 0.15 * 1.0, abs=1e-5)
+    assert hit.score == pytest.approx(
+        0.45 * 1 + 0.20 * 0.36787944 + 0.20 * 0.9 + 0.15 * 1.0, abs=1e-5
+    )
 
 
 def test_trap_6_stale_similar_fact_loses_to_fresh_important_one(session, candidate_id):
     """Vector-only would return the stale near-match first; the hybrid must not."""
-    stale = _fact(session, candidate_id, "you were unsure how hash maps handle collisions",
-                  days=120, importance=0.2)
-    fresh = _fact(session, candidate_id, "you broke on hash map resizing yesterday",
-                  days=1, importance=0.9, concepts=["concept:hashing"])
+    stale = _fact(
+        session,
+        candidate_id,
+        "you were unsure how hash maps handle collisions",
+        days=120,
+        importance=0.2,
+    )
+    fresh = _fact(
+        session,
+        candidate_id,
+        "you broke on hash map resizing yesterday",
+        days=1,
+        importance=0.9,
+        concepts=["concept:hashing"],
+    )
     q = "how hash maps handle collisions"
     vector_only = retrieval.Weights(1, 0, 0, 0)
-    assert retrieval.recall(session, candidate_id, q, weights=vector_only, now=NOW)[0].fact.id == stale.id
+    assert (
+        retrieval.recall(session, candidate_id, q, weights=vector_only, now=NOW)[0].fact.id
+        == stale.id
+    )
     top = retrieval.recall(session, candidate_id, q, concept_ids=["concept:hashing"], now=NOW)
     assert top[0].fact.id == fresh.id
 
 
 def test_suppressed_and_superseded_facts_never_return(session, candidate_id):
     live = _fact(session, candidate_id, "binary search off by one")
-    hidden = _fact(session, candidate_id, "binary search off by one again",
-                   suppressed_until=NOW + timedelta(days=30))
+    hidden = _fact(
+        session,
+        candidate_id,
+        "binary search off by one again",
+        suppressed_until=NOW + timedelta(days=30),
+    )
     old = _fact(session, candidate_id, "binary search off by one old", superseded_by=live.id)
     ids = {h.fact.id for h in retrieval.recall(session, candidate_id, "binary search", now=NOW)}
     assert ids == {live.id} and hidden.id not in ids and old.id not in ids
 
 
 def test_expired_suppression_comes_back(session, candidate_id):
-    f = _fact(session, candidate_id, "recursion base case", suppressed_until=NOW - timedelta(days=1))
-    assert [h.fact.id for h in retrieval.recall(session, candidate_id, "recursion", now=NOW)] == [f.id]
+    f = _fact(
+        session, candidate_id, "recursion base case", suppressed_until=NOW - timedelta(days=1)
+    )
+    assert [h.fact.id for h in retrieval.recall(session, candidate_id, "recursion", now=NOW)] == [
+        f.id
+    ]
 
 
 def test_one_students_facts_are_never_anothers(session, candidate_id):
@@ -128,8 +161,13 @@ def test_vector_from_another_embedder_is_not_mixed_in(session, candidate_id):
 
 
 def test_backfill_embeds_missing_and_foreign_and_is_idempotent(session, candidate_id):
-    bare = MemoryFact(candidate_id=candidate_id, tier="semantic", kind="preference",
-                      display_sentence="prefers written questions", created_at=NOW)
+    bare = MemoryFact(
+        candidate_id=candidate_id,
+        tier="semantic",
+        kind="preference",
+        display_sentence="prefers written questions",
+        created_at=NOW,
+    )
     session.add(bare)
     session.commit()
     assert retrieval.backfill(session, EMB) == 1
@@ -146,10 +184,17 @@ def test_unknown_embedder_is_an_error_not_a_fallback(monkeypatch):
 
 def test_recall_route(client, session, candidate_id):
     _fact(session, candidate_id, "collisions make lookups linear", importance=0.9)
-    r = client.post(f"/v1/candidates/{candidate_id}/recall",
-                    json={"query": "collisions lookups", "k": 3})
+    r = client.post(
+        f"/v1/candidates/{candidate_id}/recall", json={"query": "collisions lookups", "k": 3}
+    )
     assert r.status_code == 200
     [hit] = r.json()
     assert hit["display_sentence"].startswith("collisions") and set(hit["parts"]) == {
-        "similarity", "recency", "importance", "concepts"}
-    assert client.post(f"/v1/candidates/{candidate_id}/recall", json={"query": ""}).status_code == 422
+        "similarity",
+        "recency",
+        "importance",
+        "concepts",
+    }
+    assert (
+        client.post(f"/v1/candidates/{candidate_id}/recall", json={"query": ""}).status_code == 422
+    )
