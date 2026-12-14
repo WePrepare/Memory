@@ -99,10 +99,12 @@ def test_a_grounded_fact_is_written_with_its_versions_and_evidence(
     assert fact.display_sentence == SENTENCE
     assert fact.quote == "so collisions never matter"
     assert fact.importance == distill.IMPORTANCE["failure_signature"]
-    # FR-4.11: model, prompt AND embedder, the last one honestly "none".
+    # FR-4.11: model, prompt AND embedder, the last one the lexical hashing embedder, named as such.
     assert fact.produced_by_model == "test-model"
     assert fact.produced_by_prompt == distill.PROMPT_VERSION
-    assert fact.embedding_model == "none"
+    assert fact.embedding_model == "hashing-bow"
+    assert fact.embedding_version == "1"
+    assert fact.embedding
     # FR-4.19: evidence-linked — a span the resolver accepts.
     [ref] = fact.source_evidence
     assert ref["kind"] == "span" and ref["turn_id"] == str(art.turn_id)

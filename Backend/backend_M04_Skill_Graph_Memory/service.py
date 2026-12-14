@@ -720,8 +720,10 @@ def build_profile_summary(
             MemoryFact.superseded_by == None,  # noqa: E711
         )
         .order_by(MemoryFact.importance.desc())
-        .limit(5)
     ).all()
+    # A deleted fact stays deleted (§15.9): the student's ✕ must also keep it
+    # out of the interviewer's opening context, not only out of re-derivation.
+    facts = [f for f in facts if _fact_is_visible(f, now or utcnow())][:5]
 
     payload = {
         "candidate_id": str(candidate_id),

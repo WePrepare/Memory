@@ -41,7 +41,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from . import service, store
+from . import retrieval, service, store
 from .curricula import coursework as coursework_for
 from .curricula import load_curricula
 from .models import RecordResult
@@ -345,6 +345,54 @@ def profile_summary(
         raise HTTPException(
             status_code=409, detail="session belongs to another candidate"
         ) from exc
+
+
+class RecallIn(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    concept_ids: list[str] = Field(default_factory=list, max_length=50)
+    k: int = Field(default=5, ge=1, le=20)
+
+
+class RecalledOut(BaseModel):
+    fact_id: uuid.UUID
+    kind: str
+    display_sentence: str
+    concept_ids: list[str]
+    score: float
+    parts: dict[str, float]
+
+
+@router.post(
+    "/v1/candidates/{candidate_id}/recall",
+    tags=["memory"],
+    dependencies=[Depends(require_service)],
+    response_model=list[RecalledOut],
+)
+def recall_facts(
+    candidate_id: uuid.UUID,
+    payload: RecallIn,
+    session: Session = Depends(get_session),
+) -> list[RecalledOut]:
+    """FR-4.10 — the hybrid score over one student's distilled facts.
+
+    A POST because the query is free text about an interview, which does not
+    belong in a URL or an access log. Read-only: it writes nothing and calls no
+    model (§11). Superseded and student-deleted facts never come back.
+    """
+    hits = retrieval.recall(
+        session, candidate_id, payload.query, concept_ids=payload.concept_ids, k=payload.k
+    )
+    return [
+        RecalledOut(
+            fact_id=h.fact.id,
+            kind=h.fact.kind,
+            display_sentence=h.fact.display_sentence,
+            concept_ids=h.fact.concept_ids,
+            score=round(h.score, 6),
+            parts={k: round(v, 6) for k, v in h.parts.items()},
+        )
+        for h in hits
+    ]
 
 
 # ─────────────────────────────────────────────────────────────
