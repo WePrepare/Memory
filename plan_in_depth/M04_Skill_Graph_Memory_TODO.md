@@ -226,6 +226,8 @@ origin channel stamped at capture, and a privacy filter before storage.
 > fingerprint is not asked for: its measures are M11/M17's, not a transcript's.
 > Deleting a student's memory deletes their runs too. `tests/test_distill.py`.
 
+- ✅ **Retract by question (FR-5.24, EC-5.9)** — 2026-12-15. `m04_observations.question_id` (read from `item.question_id`, which M13 already sends; propagated rows inherit it), `store.retract_by_question`, and service-only `POST /v1/questions/{id}/retract` (all students, counts only, idempotent). M05's flag calls it. **Run `jobs/backfill_questions` once** to fill older rows; new rows fill themselves. `tests/test_retract_by_question.py`.
+
 ---
 
 ## 2. Next

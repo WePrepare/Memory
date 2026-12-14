@@ -395,6 +395,29 @@ def recall_facts(
     ]
 
 
+class RetractByQuestionIn(BaseModel):
+    reason: str = Field(default="question_flagged", min_length=1, max_length=200)
+
+
+@router.post(
+    "/v1/questions/{question_id}/retract",
+    tags=["memory"],
+    dependencies=[Depends(require_service)],
+)
+def retract_question(
+    question_id: uuid.UUID,
+    payload: RetractByQuestionIn,
+    session: Session = Depends(get_session),
+) -> dict:
+    """EC-5.9, FR-5.24 — M05 calls this when an item is flagged broken.
+
+    Names no candidate, because the item is wrong for every student who met it,
+    so it is reachable only with the service secret. It returns counts, never
+    whose observations they were. Idempotent.
+    """
+    return store.retract_by_question(session, question_id, payload.reason)
+
+
 # ─────────────────────────────────────────────────────────────
 #  THE STUDENT'S RIGHTS  (FR-4.18a/b/c)
 # ─────────────────────────────────────────────────────────────
