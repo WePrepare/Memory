@@ -308,6 +308,11 @@ class Observation(SQLModel, table=True):
     concept_weight: float = 1.0
     session_id: uuid.UUID = Field(index=True)
     turn_id: uuid.UUID | None = None
+    #: The bank question this observation came from (FR-5.24, EC-5.9): what
+    #: lets a flagged item's observations be found and retracted. Read from
+    #: `item["question_id"]` when the caller sets no field of its own, so M13's
+    #: existing payload fills it. Propagated rows carry their source's.
+    question_id: uuid.UUID | None = Field(default=None, index=True)
     evidence: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
     kind: str = Field(index=True)
 
@@ -576,7 +581,7 @@ class RetestQueueItem(SQLModel, table=True):
 
 
 class Dispute(SQLModel, table=True):
-    """"This doesn't look right" (§2.4, FR-4.13, EC-4.7).
+    """ "This doesn't look right" (§2.4, FR-4.13, EC-4.7).
 
     Being wrong occasionally is survivable; being wrong and unaccountable is
     not. A dispute never argues back — it flags, queues a re-test, and reports
