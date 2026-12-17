@@ -50,6 +50,7 @@ from .models import (
     RetestQueueItem,
     RetestReason,
     SessionProfileSnapshot,
+    StudentAiKey,
     StudentProfile,
 )
 from .ontology import Ontology, load
@@ -1165,6 +1166,16 @@ def export_memory(session: Session, candidate_id: uuid.UUID) -> dict:
             }
             for row in by_candidate(ProfilePhoto)
         ],
+        # That a key was saved, and which. Never the key: an export is a file that
+        # gets mailed and left in Downloads, and this one opens an account.
+        "ai_key": [
+            {
+                "provider": row.provider,
+                "last4": row.last4,
+                "saved_at": row.saved_at.isoformat(),
+            }
+            for row in by_candidate(StudentAiKey)
+        ],
     }
 
 
@@ -1196,6 +1207,7 @@ def delete_memory(session: Session, candidate_id: uuid.UUID) -> dict:
         ProfileSummary,
         StudentProfile,
         ProfilePhoto,
+        StudentAiKey,
     ):
         rows = session.exec(select(model).where(model.candidate_id == candidate_id)).all()
         for row in rows:
