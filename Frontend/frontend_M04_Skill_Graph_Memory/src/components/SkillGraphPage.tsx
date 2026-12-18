@@ -18,7 +18,7 @@
  * individual record by the backend (§15 decision 4 is unresolved), so the
  * screen says so rather than asking. An administrator sees the seeded student.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
@@ -73,47 +73,21 @@ function MoveNote({ move }: { move: Move }) {
  * of the loop, the way a learning product marks progress (Duolingo's lesson-
  * complete, Brilliant's streak). Only an upward move or a first piece of
  * evidence earns it; a concept that went down is shown in the list, quietly,
- * and never celebrated or scolded. Twelve sparks, once, and none at all under
- * reduced motion.
+ * and never celebrated or scolded. It used to rise in with twelve sparks; since
+ * 2026-12-10 (round 4) it appears in place, still, like the rest of the app.
  */
 function Celebration({ move, onDone }: { move: Move; onDone: () => void }) {
   useEffect(() => {
     const timer = window.setTimeout(onDone, 5200);
     return () => window.clearTimeout(timer);
   }, [move, onDone]);
-  const sparks = Array.from({ length: 12 }, (_, i) => {
-    const angle = (i / 12) * Math.PI * 2;
-    return { x: Math.cos(angle) * 46, y: Math.sin(angle) * 46, hue: i % 3 };
-  });
   return (
     <div
       role="status"
       aria-live="polite"
       className="fixed right-6 bottom-6 z-40 flex max-w-sm items-center gap-3 rounded-2xl border border-confirmed-line bg-surface p-4 shadow-raised"
-      style={{ animation: "m04-toast-in 320ms cubic-bezier(0.22, 0.61, 0.36, 1) both" }}
     >
-      <style>{`
-        @keyframes m04-toast-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
-        @keyframes m04-spark { from { opacity: 1; transform: translate(0, 0) scale(1); } to { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.4); } }
-        @media (prefers-reduced-motion: reduce) { .m04-spark { display: none; } }
-      `}</style>
       <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-confirmed-soft text-confirmed">
-        {sparks.map((s, i) => (
-          <span
-            key={i}
-            aria-hidden
-            className={`m04-spark absolute h-1.5 w-1.5 rounded-full ${
-              s.hue === 0 ? "bg-confirmed" : s.hue === 1 ? "bg-brand" : "bg-mastery-weak"
-            }`}
-            style={
-              {
-                "--x": `${s.x}px`,
-                "--y": `${s.y}px`,
-                animation: "m04-spark 900ms cubic-bezier(0.22, 0.61, 0.36, 1) 120ms both",
-              } as CSSProperties
-            }
-          />
-        ))}
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
           <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -162,6 +136,16 @@ function Row({
           checked since 6 Oct") has to fit beside the name, or the bar drops
           onto a line of its own and the column stops reading as one. */}
       <MasteryBar value={row} width="w-36 sm:w-40" labelWidth="sm:w-56" onClick={onOpen} />
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open ${row.name}`}
+        className={`-mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors ${
+          open ? "text-brand" : "text-ink-faint hover:bg-surface-sunken hover:text-ink"
+        }`}
+      >
+        <Icon name="chevronRight" size={16} />
+      </button>
       {move && (
         <span className="w-full text-xs sm:w-auto">
           <MoveNote move={move} />
@@ -232,7 +216,8 @@ export function SkillGraphPage() {
     const next = new URLSearchParams(params);
     if (id) next.set("concept", id);
     else next.delete("concept");
-    setParams(next, { replace: true });
+    // Opening a topic is not a new page: stay where the student was (2026-12-10).
+    setParams(next, { replace: true, preventScrollReset: true });
   };
 
   const latest = rows.reduce<string | null>(
@@ -345,7 +330,7 @@ export function SkillGraphPage() {
             <ol className="mt-4 space-y-2">
               {bottlenecks.data.bottlenecks.slice(0, 3).map((b, i) => (
                 <li key={b.concept_id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-mono text-xs text-ink-faint">{i + 1}</span>
+                  <span className="text-xs tabular-nums text-ink-faint">{i + 1}</span>
                   <button
                     type="button"
                     onClick={() => open(b.concept_id)}
@@ -415,7 +400,7 @@ export function SkillGraphPage() {
           <EvidenceDrawer candidate={candidate} row={openRow} rows={rows} onClose={() => open(null)} />
         ) : (
           rows.length > 0 && (
-            <p className="hidden rounded-panel border border-dashed border-line p-5 text-sm text-ink-faint xl:block">
+            <p className="hidden rounded-panel border border-line p-5 text-sm text-ink-faint xl:block">
               Open any topic to see your answers on it, and how to get better.
             </p>
           )
