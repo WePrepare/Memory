@@ -61,16 +61,19 @@
 
 # ── The distiller ────────────────────────────────────────────────────────────
 #
-#  The ONLY model call in this module: the nightly distiller that turns raw
-#  turns into the semantic tier (spec §6.6b). It is on no read path — §11
-#  forbids an LLM on any mastery read — so the whole module and its entire
-#  test suite run without it.
+#  The ONLY model call in this module: the distiller that turns raw turns
+#  into the semantic tier (spec §6.6b), run as
+#  `python -m backend_M04_Skill_Graph_Memory.jobs.distill`. It is on no read
+#  path — §11 forbids an LLM on any mastery read — so the whole module and its
+#  entire test suite run without it.
 #
-#  Not built yet (build order M6). With no key the semantic tier simply does
-#  not fill: session-opening lines fall to a lower rung of the §2.1 ladder and
-#  the run records why.
+#  It calls the platform's extraction tier through Platform_Core
+#  (`ai_core.models`), which runs on Groq, so the key it reads is GROQ_API_KEY
+#  (or GROQ_API_KEYS). With no key the semantic tier simply does not fill:
+#  session-opening lines fall to a lower rung of the §2.1 ladder and the run
+#  records why.
 #
-ANTHROPIC_API_KEY=sk-ant-replace-me
+# GROQ_API_KEY=gsk_replace-me
 
 
 # ── The database ─────────────────────────────────────────────────────────────
