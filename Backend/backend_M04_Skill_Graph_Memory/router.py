@@ -32,16 +32,19 @@ from __future__ import annotations
 import uuid
 from datetime import date as date_type
 from datetime import datetime
+from typing import Literal
 
+from ai_core import student_keys
 from ai_core.db import get_session
 from ai_core.guard import candidate_guard
+from ai_core.identity import Role, principal_from_headers
 from ai_core.modules_meta import module_status
 from ai_core.service import require_service
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from . import service, store
+from . import ai_keys, retrieval, service, store
 from .curricula import coursework as coursework_for
 from .curricula import load_curricula
 from .models import RecordResult
@@ -347,6 +350,77 @@ def profile_summary(
         ) from exc
 
 
+class RecallIn(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    concept_ids: list[str] = Field(default_factory=list, max_length=50)
+    k: int = Field(default=5, ge=1, le=20)
+
+
+class RecalledOut(BaseModel):
+    fact_id: uuid.UUID
+    kind: str
+    display_sentence: str
+    concept_ids: list[str]
+    score: float
+    parts: dict[str, float]
+
+
+@router.post(
+    "/v1/candidates/{candidate_id}/recall",
+    tags=["memory"],
+    dependencies=[Depends(require_service)],
+    response_model=list[RecalledOut],
+)
+def recall_facts(
+    candidate_id: uuid.UUID,
+    payload: RecallIn,
+    session: Session = Depends(get_session),
+) -> list[RecalledOut]:
+    """FR-4.10 — the hybrid score over one student's distilled facts.
+
+    A POST because the query is free text about an interview, which does not
+    belong in a URL or an access log. Read-only: it writes nothing and calls no
+    model (§11). Superseded and student-deleted facts never come back.
+    """
+    hits = retrieval.recall(
+        session, candidate_id, payload.query, concept_ids=payload.concept_ids, k=payload.k
+    )
+    return [
+        RecalledOut(
+            fact_id=h.fact.id,
+            kind=h.fact.kind,
+            display_sentence=h.fact.display_sentence,
+            concept_ids=h.fact.concept_ids,
+            score=round(h.score, 6),
+            parts={k: round(v, 6) for k, v in h.parts.items()},
+        )
+        for h in hits
+    ]
+
+
+class RetractByQuestionIn(BaseModel):
+    reason: str = Field(default="question_flagged", min_length=1, max_length=200)
+
+
+@router.post(
+    "/v1/questions/{question_id}/retract",
+    tags=["memory"],
+    dependencies=[Depends(require_service)],
+)
+def retract_question(
+    question_id: uuid.UUID,
+    payload: RetractByQuestionIn,
+    session: Session = Depends(get_session),
+) -> dict:
+    """EC-5.9, FR-5.24 — M05 calls this when an item is flagged broken.
+
+    Names no candidate, because the item is wrong for every student who met it,
+    so it is reachable only with the service secret. It returns counts, never
+    whose observations they were. Idempotent.
+    """
+    return store.retract_by_question(session, question_id, payload.reason)
+
+
 # ─────────────────────────────────────────────────────────────
 #  THE STUDENT'S RIGHTS  (FR-4.18a/b/c)
 # ─────────────────────────────────────────────────────────────
@@ -623,6 +697,115 @@ def get_photo(
 @router.delete("/v1/candidates/{candidate_id}/photo", tags=["rights"], status_code=204)
 def delete_photo(candidate_id: uuid.UUID, session: Session = Depends(get_session)) -> Response:
     service.delete_photo(session, candidate_id)
+    return Response(status_code=204)
+
+
+# ─────────────────────────────────────────────────────────────
+#  The student's own Groq key (2026-12-17)
+# ─────────────────────────────────────────────────────────────
+
+
+class AiKeyIn(BaseModel):
+    key: str = Field(max_length=400)
+
+
+class AiKeyOut(BaseModel):
+    """What a screen may know. There is no field for the key, on purpose."""
+
+    provider: str = "groq"
+    saved: bool
+    last4: str = ""
+    saved_at: datetime | None = None
+    #: "", "day_limit" or "invalid".
+    problem: str = ""
+    problem_at: datetime | None = None
+    #: True when nothing that needs AI runs without the student's own key.
+    required: bool
+
+
+class AiKeyProblemIn(BaseModel):
+    problem: Literal["day_limit", "invalid"]
+
+
+def _ai_key_out(row) -> AiKeyOut:
+    required = student_keys.required()
+    if row is None:
+        return AiKeyOut(saved=False, required=required)
+    problem = ai_keys.current_problem(row)
+    return AiKeyOut(
+        saved=True,
+        last4=row.last4,
+        saved_at=row.saved_at,
+        problem=problem,
+        problem_at=row.problem_at if problem else None,
+        required=required,
+    )
+
+
+@router.get("/v1/candidates/{candidate_id}/ai-key", tags=["rights"], response_model=AiKeyOut)
+def read_ai_key(candidate_id: uuid.UUID, session: Session = Depends(get_session)) -> AiKeyOut:
+    """Whether a key is saved and which one, by its last four characters."""
+    return _ai_key_out(ai_keys.read(session, candidate_id))
+
+
+@router.put("/v1/candidates/{candidate_id}/ai-key", tags=["rights"], response_model=AiKeyOut)
+def save_ai_key(
+    candidate_id: uuid.UUID,
+    body: AiKeyIn,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> AiKeyOut:
+    """Check the key with Groq, then keep it encrypted. Only the student saves their
+    own: a key somebody else put there would spend that person's limit in their name."""
+    principal = principal_from_headers(dict(request.headers))
+    if principal is None or principal.role is not Role.student:
+        raise HTTPException(status_code=403, detail="Only the student can save their own key.")
+    key = body.key.strip()
+    try:
+        ai_keys.check(key)
+    except ai_keys.KeyRefused as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except ai_keys.CannotCheck:
+        raise HTTPException(
+            status_code=503,
+            detail="Groq could not be reached to check the key. Nothing was saved. Try again.",
+        ) from None
+    return _ai_key_out(ai_keys.save(session, candidate_id, key))
+
+
+@router.delete("/v1/candidates/{candidate_id}/ai-key", tags=["rights"], status_code=204)
+def remove_ai_key(candidate_id: uuid.UUID, session: Session = Depends(get_session)) -> Response:
+    ai_keys.remove(session, candidate_id)
+    return Response(status_code=204)
+
+
+@router.get(
+    "/v1/candidates/{candidate_id}/ai-key/value",
+    tags=["service"],
+    dependencies=[Depends(require_service)],
+)
+def ai_key_value(
+    candidate_id: uuid.UUID, response: Response, session: Session = Depends(get_session)
+) -> dict:
+    """The key itself, for a module about to call Groq for this student."""
+    key = ai_keys.value(session, candidate_id)
+    if key is None:
+        raise HTTPException(status_code=404, detail="No key saved.")
+    response.headers["Cache-Control"] = "no-store"
+    return {"key": key}
+
+
+@router.post(
+    "/v1/candidates/{candidate_id}/ai-key/problem",
+    tags=["service"],
+    status_code=204,
+    dependencies=[Depends(require_service)],
+)
+def ai_key_problem(
+    candidate_id: uuid.UUID, body: AiKeyProblemIn, session: Session = Depends(get_session)
+) -> Response:
+    """A module was refused by Groq for a reason the student can act on."""
+    ai_keys.note_problem(session, candidate_id, body.problem)
     return Response(status_code=204)
 
 

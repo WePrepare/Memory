@@ -1,7 +1,7 @@
 # M04 — TODO · Candidate Skill Graph & Memory Core
 
 
-> **Completion: 98%** — 27 of 28 functional requirements met, 1 partially. The distiller was built on 2026-12-02 (`distill.py`, `jobs/distill.py`): the one writer of `MemoryFact`, behind §6.6b's four screens, so semantic facts are now written, versioned with their model, prompt and embedder (FR-4.11) and evidence-linked as real spans (FR-4.19). FR-4.10 stays partial: the tiers are fed, but the hybrid retrieval score is not built, and no embedder is configured to give it its main term. The skill graph has had a screen since 2026-10-03 (`/skills` in the shell); the spec's six UI moments sit outside the FR table, so this figure does not count them either way.
+> **Completion: 100%** — 28 of 28 functional requirements met. FR-4.10 was the last: `retrieval.py` scores §6.6's four terms (0.45 similarity, 0.20 recency, 0.20 importance, 0.15 concept overlap) over one student's live facts, behind `POST /v1/candidates/{id}/recall`. The default embedder is lexical (feature hashing), stamped on every vector as `hashing-bow` v1 (FR-4.11); a semantic model is a later `M04_EMBEDDER` and `jobs/reembed.py`, not a rebuild. Before: 98%, 27 of 28 met, 1 partly. The distiller was built on 2026-12-02 (`distill.py`, `jobs/distill.py`): the one writer of `MemoryFact`, behind §6.6b's four screens, so semantic facts are now written, versioned with their model, prompt and embedder (FR-4.11) and evidence-linked as real spans (FR-4.19). FR-4.10 stays partial: the tiers are fed, but the hybrid retrieval score is not built, and no embedder is configured to give it its main term. The skill graph has had a screen since 2026-10-03 (`/skills` in the shell); the spec's six UI moments sit outside the FR table, so this figure does not count them either way.
 >
 > _Method: `(met + ½ × partial) ÷ total`, audited against shipped code, 2026-08-28; re-checked 2026-10-04 and 2026-10-17: unchanged, the distiller is still not built; re-checked 2026-12-02: the distiller is built (95% → 98%). One measure applied the same way to all nineteen modules so they compare; it counts requirements, not screens or gates._
 
@@ -226,14 +226,17 @@ origin channel stamped at capture, and a privacy filter before storage.
 > fingerprint is not asked for: its measures are M11/M17's, not a transcript's.
 > Deleting a student's memory deletes their runs too. `tests/test_distill.py`.
 
+- ✅ **Retract by question (FR-5.24, EC-5.9)** — 2026-12-15. `m04_observations.question_id` (read from `item.question_id`, which M13 already sends; propagated rows inherit it), `store.retract_by_question`, and service-only `POST /v1/questions/{id}/retract` (all students, counts only, idempotent). M05's flag calls it. **Run `jobs/backfill_questions` once** to fill older rows; new rows fill themselves. `tests/test_retract_by_question.py`.
+
 ---
 
 ## 2. Next
 
 1. ✅ ~~The nightly distiller~~ — built 2026-12-02 (above). **Schedule
    `jobs/distill.py` nightly**; without a model key every run records `no_model`.
-1a. **Hybrid retrieval (FR-4.10)** — §6.6's score over facts, and an embedder to
-   give it its 0.45 term. The last requirement between M04 and 100% of §4.
+1a. ✅ ~~Hybrid retrieval (FR-4.10)~~ — built 2026-12-14 (`retrieval.py`, `tests/test_retrieval.py`).
+   Its similarity term is lexical until a semantic embedder is configured; the weights
+   still need the §6.6 dev-split sweep and the held-out test of 50 (AC-4.8).
 1b. Facts are not yet shown to the student, with the ✕ that suppresses them
    (§8, §15.9): the suppression is honoured, the screen is not built.
 2. **Walk the §13 acceptance gates** one at a time and write what each needs here.
