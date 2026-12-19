@@ -37,6 +37,28 @@
 # M04_SERVICE_SECRET=
 
 
+# ── Students' own Groq keys (2026-12-17) ─────────────────────────────────────
+#
+#  A student can save their own free Groq key in Settings. M04 checks it with
+#  Groq, keeps it encrypted, and gives it only to a module doing that student's
+#  work (`GET /v1/candidates/{id}/ai-key/value`, service secret needed).
+#
+#  STUDENT_KEYS says who pays for a student's AI calls. Set the SAME value in
+#  every module:
+#      prefer     the student's key if they saved one, else the platform's (default)
+#      required   only the student's key; without one, nothing that needs AI runs
+#      off        always the platform's key
+#
+#  STUDENT_KEY_SECRET encrypts the saved keys. 32 characters or more. UNSET is
+#  right on one machine: a random secret is made in
+#  ~/.ai-interviewer/student_key_secret. SET it in a deployment, and back it up
+#  apart from the database. If it is lost, the saved keys cannot be read and
+#  every student pastes theirs again.
+#
+# STUDENT_KEYS=prefer
+# STUDENT_KEY_SECRET=
+
+
 # ── The distiller ────────────────────────────────────────────────────────────
 #
 #  The ONLY model call in this module: the nightly distiller that turns raw

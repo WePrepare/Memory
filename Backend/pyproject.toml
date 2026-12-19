@@ -16,6 +16,8 @@ dependencies = [
     # to this module that a human reads and edits directly, which is why it is
     # not JSON.
     "pyyaml>=6.0",
+    # Seals the students' own Groq keys (`ai_keys.py`). Not hand-rolled.
+    "cryptography>=43",
     # The nightly distiller (§6.6b) is the ONLY model call in this module, and
     # it is on no read path. Imported lazily, so a checkout with no API key -
     # including CI - runs and tests fine whether or not this is installed.
@@ -28,7 +30,7 @@ dependencies = [
     # states (spec §5.1, §5.3). If you are editing Platform_Core and this
     # module at the same time, see README "Working on both repos at once" -
     # do NOT relax this pin to make an iteration loop faster.
-    "ai-core @ git+https://github.com/WePrepare/Platform_Core@v0.12.0#subdirectory=python",
+    "ai-core @ git+https://github.com/WePrepare/Platform_Core@v0.47.0#subdirectory=python",
 ]
 
 [project.optional-dependencies]

@@ -50,6 +50,7 @@ from .models import (
     RetestQueueItem,
     RetestReason,
     SessionProfileSnapshot,
+    StudentAiKey,
     StudentProfile,
 )
 from .ontology import Ontology, load
@@ -720,8 +721,10 @@ def build_profile_summary(
             MemoryFact.superseded_by == None,  # noqa: E711
         )
         .order_by(MemoryFact.importance.desc())
-        .limit(5)
     ).all()
+    # A deleted fact stays deleted (§15.9): the student's ✕ must also keep it
+    # out of the interviewer's opening context, not only out of re-derivation.
+    facts = [f for f in facts if _fact_is_visible(f, now or utcnow())][:5]
 
     payload = {
         "candidate_id": str(candidate_id),
@@ -1163,6 +1166,16 @@ def export_memory(session: Session, candidate_id: uuid.UUID) -> dict:
             }
             for row in by_candidate(ProfilePhoto)
         ],
+        # That a key was saved, and which. Never the key: an export is a file that
+        # gets mailed and left in Downloads, and this one opens an account.
+        "ai_key": [
+            {
+                "provider": row.provider,
+                "last4": row.last4,
+                "saved_at": row.saved_at.isoformat(),
+            }
+            for row in by_candidate(StudentAiKey)
+        ],
     }
 
 
@@ -1194,6 +1207,7 @@ def delete_memory(session: Session, candidate_id: uuid.UUID) -> dict:
         ProfileSummary,
         StudentProfile,
         ProfilePhoto,
+        StudentAiKey,
     ):
         rows = session.exec(select(model).where(model.candidate_id == candidate_id)).all()
         for row in rows:

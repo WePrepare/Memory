@@ -156,6 +156,9 @@ class ObservationIn(BaseModel):
     concept_weight: float = 1.0
     session_id: uuid.UUID
     turn_id: uuid.UUID | None = None
+    #: Which bank question this answers (FR-5.24). Optional: when absent it is
+    #: read from `item["question_id"]`, which is where M13 already puts it.
+    question_id: uuid.UUID | None = None
     evidence: list[EvidenceRef] = Field(min_length=1)
     kind: ObservationKind = ObservationKind.answer_scored
 
@@ -175,6 +178,25 @@ class ObservationIn(BaseModel):
     source_concept_id: str | None = None
     hops: int = 0
     counts_toward_n_direct: bool = True
+
+
+def _as_uuid(value: object) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def question_id_of(obs: ObservationIn) -> uuid.UUID | None:
+    """The question an observation came from: its own field, else `item`'s.
+
+    M13 has always sent `item.question_id`; reading it here means no caller
+    changes for FR-5.24. An empty or malformed id is None, never an error —
+    this must not be the reason a student's answer is not recorded.
+    """
+    if obs.question_id is not None:
+        return obs.question_id
+    return _as_uuid((obs.item or {}).get("question_id"))
 
 
 def observation_id(obs: ObservationIn) -> uuid.UUID:
@@ -246,9 +268,7 @@ def assert_evidence_resolves(session: Session, refs: list[EvidenceRef]) -> list[
 
 def consent_active(session: Session, candidate_id: uuid.UUID, consent_id: uuid.UUID) -> bool:
     record = session.get(ConsentRecord, consent_id)
-    return bool(
-        record and record.candidate_id == candidate_id and record.revoked_at is None
-    )
+    return bool(record and record.candidate_id == candidate_id and record.revoked_at is None)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -317,9 +337,7 @@ def _apply(session: Session, obs: ObservationIn, graph: Ontology) -> RecordResul
     if theta_eligible:
         response = _response_from(obs)
         prior_count = _theta_eligible_count_this_session(session, obs)
-        posterior = update(
-            mastery.theta, mastery.se, response, responses_this_session=prior_count
-        )
+        posterior = update(mastery.theta, mastery.se, response, responses_this_session=prior_count)
         posterior_theta, posterior_se = posterior.theta, posterior.se
         capped = posterior.local_dependence_capped
 
@@ -447,6 +465,7 @@ def _write_observation(
             concept_weight=obs.concept_weight,
             session_id=obs.session_id,
             turn_id=obs.turn_id,
+            question_id=question_id_of(obs),
             evidence=[ref.model_dump(mode="json") for ref in obs.evidence],
             kind=str(obs.kind),
             response_model=str(obs.response_model),
@@ -621,6 +640,7 @@ def _propagate(
             concept_id=step.concept_id,
             session_id=obs.session_id,
             turn_id=obs.turn_id,
+            question_id=question_id_of(obs),
             # The SOURCE observation's evidence — genuinely the evidence, just
             # indirect. This is what lets the drawer say "0.2 of this came from
             # your dynamic-programming answers on Jun 12, not from a recursion
@@ -708,6 +728,65 @@ def retract(
     session.commit()
 
     return recompute(session, row.candidate_id, row.concept_id, ontology=ontology)
+
+
+def retract_by_question(
+    session: Session,
+    question_id: uuid.UUID,
+    reason: str,
+    *,
+    ontology: Ontology | None = None,
+) -> dict:
+    """EC-5.9, FR-5.24 — retract every live observation made from one question.
+
+    Every student's, because a flagged item is wrong for everybody. Propagated
+    rows carry their source's question id, so what the answer moved indirectly
+    goes with it. Each affected posterior is recomputed once, from what
+    survives; nothing is compensated. Idempotent: a second call finds nothing.
+    """
+    rows = session.exec(
+        select(Observation).where(
+            Observation.question_id == question_id,
+            Observation.retracted_at == None,  # noqa: E711
+        )
+    ).all()
+    now = utcnow()
+    touched: set[tuple[uuid.UUID, str]] = set()
+    for row in rows:
+        row.retracted_at = now
+        row.retraction_reason = reason
+        session.add(row)
+        touched.add((row.candidate_id, row.concept_id))
+    session.commit()
+    for candidate_id, concept_id in sorted(touched, key=lambda t: (str(t[0]), t[1])):
+        recompute(session, candidate_id, concept_id, ontology=ontology)
+    return {
+        "question_id": str(question_id),
+        "retracted": len(rows),
+        "candidates": len({c for c, _ in touched}),
+        "concepts_recomputed": len(touched),
+    }
+
+
+def backfill_question_ids(session: Session, *, limit: int = 5000) -> int:
+    """Fill `question_id` on rows written before the column existed.
+
+    Reads `item["question_id"]`; rows with no item (drills, propagated rows
+    whose source has none) stay NULL and cannot be retracted by question.
+    Propagated rows are matched to their source through the turn and concept.
+    """
+    rows = session.exec(
+        select(Observation).where(Observation.question_id == None).limit(limit)  # noqa: E711
+    ).all()
+    n = 0
+    for row in rows:
+        qid = _as_uuid((row.item or {}).get("question_id"))
+        if qid is not None:
+            row.question_id = qid
+            session.add(row)
+            n += 1
+    session.commit()
+    return n
 
 
 def recompute(

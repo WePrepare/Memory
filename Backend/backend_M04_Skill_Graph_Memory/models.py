@@ -308,6 +308,11 @@ class Observation(SQLModel, table=True):
     concept_weight: float = 1.0
     session_id: uuid.UUID = Field(index=True)
     turn_id: uuid.UUID | None = None
+    #: The bank question this observation came from (FR-5.24, EC-5.9): what
+    #: lets a flagged item's observations be found and retracted. Read from
+    #: `item["question_id"]` when the caller sets no field of its own, so M13's
+    #: existing payload fills it. Propagated rows carry their source's.
+    question_id: uuid.UUID | None = Field(default=None, index=True)
     evidence: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
     kind: str = Field(index=True)
 
@@ -576,7 +581,7 @@ class RetestQueueItem(SQLModel, table=True):
 
 
 class Dispute(SQLModel, table=True):
-    """"This doesn't look right" (§2.4, FR-4.13, EC-4.7).
+    """ "This doesn't look right" (§2.4, FR-4.13, EC-4.7).
 
     Being wrong occasionally is survivable; being wrong and unaccountable is
     not. A dispute never argues back — it flags, queues a re-test, and reports
@@ -658,3 +663,23 @@ class ProfilePhoto(SQLModel, table=True):
     width: int = 0
     height: int = 0
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class StudentAiKey(SQLModel, table=True):
+    """The student's own Groq key, sealed (2026-12-17, `ai_keys.py`).
+
+    `sealed` is ciphertext; nothing here opens it without `STUDENT_KEY_SECRET`. The
+    last four characters are kept in the clear so Settings can say which key it is.
+    The delete removes it. The export says one was saved and never includes it.
+    """
+
+    __tablename__ = "m04_student_ai_key"
+
+    candidate_id: uuid.UUID = Field(primary_key=True)
+    provider: str = "groq"
+    sealed: bytes = Field(sa_column=Column(LargeBinary))
+    last4: str
+    saved_at: datetime = Field(default_factory=utcnow)
+    #: "", "day_limit" or "invalid": what Groq last told a module using it.
+    problem: str = ""
+    problem_at: datetime | None = None

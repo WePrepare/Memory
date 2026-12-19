@@ -66,6 +66,7 @@ from .models import (
     StudentProfile,
 )
 from .ontology import Ontology, load
+from .retrieval import embed_fact, get_embedder
 from .store import DbArtifactStore
 
 log = logging.getLogger(__name__)
@@ -359,11 +360,8 @@ def screen(
         content={"session_id": str(window.session_id), "evidence_turn_ids": turn_ids},
         display_sentence=sentence,
         quote=ref.span.quote if ref.span else quote,
-        embedding=None,
-        # FR-4.11: versioned with its model, prompt AND embedder. No embedder
-        # is configured, and saying so is the version.
-        embedding_model="none",
-        embedding_version="",
+        # FR-4.11: versioned with its model, prompt AND embedder; stamped just
+        # below by `embed_fact`, which records which embedder made the vector.
         importance=IMPORTANCE.get(kind, 0.2),
         concept_ids=sorted(set(concept_ids)),
         source_evidence=[ref.model_dump(mode="json")],
@@ -372,6 +370,7 @@ def screen(
         purpose=Purpose.practice,
         created_at=now,
     )
+    embed_fact(fact, get_embedder())
     return Screened(fact=fact)
 
 
