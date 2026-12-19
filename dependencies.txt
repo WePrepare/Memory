@@ -95,8 +95,9 @@ None are required to run, test or demo this module.
                        "open". Set it, to the same value on every host, the
                        moment modules run on more than one machine.
 
-  ANTHROPIC_API_KEY    Only for the nightly distiller (§6.6b), which is not
-                       built yet and is on no read path. Absent, the semantic
-                       tier simply does not fill.
+  GROQ_API_KEY         Only for the distiller (§6.6b, jobs/distill.py), which
+                       calls the platform's extraction tier on Groq and is on
+                       no read path. Absent, the semantic tier simply does
+                       not fill.
 
 Copy required_keys.txt to keys.txt and fill it in. keys.txt is gitignored.
