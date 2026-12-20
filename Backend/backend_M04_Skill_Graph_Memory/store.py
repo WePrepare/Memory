@@ -44,9 +44,9 @@ from ai_core.evidence import (
     resolve as resolve_evidence,
 )
 from ai_core.mastery import SE_PRIOR, STATE_THRESHOLDS_VERSION, evaluate
-from ai_core.timeutil import utcnow
+from ai_core.timeutil import as_utc, utcnow
 from ai_core.versions import VersionStamp
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import update as sql_update
 from sqlmodel import Session, select
 
@@ -173,6 +173,18 @@ class ObservationIn(BaseModel):
     versions: VersionStamp = Field(default_factory=VersionStamp)
     consent_id: uuid.UUID
     observed_at: datetime = Field(default_factory=utcnow)
+
+    @field_validator("observed_at")
+    @classmethod
+    def _observed_at_in_utc(cls, value: datetime) -> datetime:
+        """A time with no zone is UTC, as everything this platform writes is.
+
+        A producer that read its time back from SQLite sends it naive (M10's
+        aptitude results did). sqlmodel 0.0.51 refuses a naive value when it
+        is stored, so without this the student's result was a 500 and never
+        reached the graph.
+        """
+        return as_utc(value)
 
     # propagation provenance — set by this module, not by callers
     source_concept_id: str | None = None
