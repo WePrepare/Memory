@@ -348,6 +348,25 @@ def test_a_student_with_no_coding_profile_yet_says_so(client, candidate_id):
     assert said(just_getting_started=False) is False
 
 
+def test_the_student_s_own_words_are_kept(client, candidate_id):
+    url = f"/v1/candidates/{candidate_id}/profile"
+    me = _as(candidate_id)
+    words = {
+        "self": "I know DSA but freeze when asked why.",
+        "weprepare": "It feels like a real panel.",
+        "help": "Practising the follow-ups before the drive.",
+    }
+
+    assert client.get(url, headers=me).json()["own_words"] == {}
+    assert client.put(url, json={"own_words": words}, headers=me).json()["own_words"] == words
+    # Saving something else keeps them; the whole map replaces them.
+    assert client.put(url, json={"weekly_goal": 4}, headers=me).json()["own_words"] == words
+    assert client.put(url, json={"own_words": {"self": "Ready."}}, headers=me).json()["own_words"] == {"self": "Ready."}
+    # Only the three questions, and a few sentences each.
+    assert client.put(url, json={"own_words": {"mood": "x"}}, headers=me).status_code == 422
+    assert client.put(url, json={"own_words": {"self": "x" * 501}}, headers=me).status_code == 422
+
+
 def test_coursework_says_who_is_just_getting_started(client, candidate_id):
     me = _as(candidate_id)
     url = f"/v1/candidates/{candidate_id}/coursework"
