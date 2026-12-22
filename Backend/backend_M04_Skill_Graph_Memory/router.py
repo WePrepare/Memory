@@ -35,6 +35,7 @@ from datetime import datetime
 from typing import Literal
 
 from ai_core import student_keys
+from ai_core.concepts import ConceptDomain
 from ai_core.db import get_session
 from ai_core.guard import candidate_guard
 from ai_core.identity import Role, principal_from_headers
@@ -832,13 +833,22 @@ def read_coursework(candidate_id: uuid.UUID, session: Session = Depends(get_sess
     student who has not said their programme or semester."""
     profile = service.read_profile(session, candidate_id)
     curriculum = load_curricula().get(profile.curriculum_id) if profile.curriculum_id else None
-    return coursework_for(
+    body = coursework_for(
         curriculum,
         profile.semester,
         profile.year,
         list(profile.courses or []),
         dict(profile.course_grades or {}),
     )
+    # A student with no coding profile yet said "just getting started" at the
+    # welcome (2026-12-22). With it, what coding platforms exercise: the
+    # ontology's DSA domain, the one M22's problem solving reads. M06 starts
+    # those a step easier; M22 plans Easy problems in every pattern first.
+    starting = bool(profile.just_getting_started)
+    body["just_getting_started"] = starting
+    coding = load().by_domain(ConceptDomain.dsa) if starting else []
+    body["coding_concepts"] = [c.id for c in coding]
+    return body
 
 
 def _check_courses(session: Session, candidate_id: uuid.UUID, fields: dict) -> None:

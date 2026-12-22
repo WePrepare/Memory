@@ -346,3 +346,18 @@ def test_a_student_with_no_coding_profile_yet_says_so(client, candidate_id):
     # Saving something else keeps it; saying otherwise clears it.
     assert said(weekly_goal=4) is True
     assert said(just_getting_started=False) is False
+
+
+def test_coursework_says_who_is_just_getting_started(client, candidate_id):
+    me = _as(candidate_id)
+    url = f"/v1/candidates/{candidate_id}/coursework"
+    before = client.get(url, headers=me).json()
+    assert before["just_getting_started"] is False and before["coding_concepts"] == []
+    profile = f"/v1/candidates/{candidate_id}/profile"
+    client.put(profile, json={"just_getting_started": True}, headers=me)
+    body = client.get(url, headers=me).json()
+    assert body["just_getting_started"] is True
+    # The ontology's DSA domain, whatever the student's courses: none were given here.
+    coding = body["coding_concepts"]
+    assert "concept:arrays" in coding and "concept:deadlocks" not in coding
+    assert body["courses"] == []
