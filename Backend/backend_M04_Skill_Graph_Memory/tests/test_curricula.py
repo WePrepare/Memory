@@ -256,3 +256,79 @@ def test_coursework_is_empty_without_a_semester_and_everything_once_graduated():
 def test_another_student_cannot_read_the_coursework(client, candidate_id):
     url = f"/v1/candidates/{candidate_id}/coursework"
     assert client.get(url, headers=_as(uuid.uuid4())).status_code == 403
+
+
+# ── grades and CGPA: where a first interview starts (2026-12-22) ─────────────
+
+
+def test_the_curriculum_names_its_grade_scale_best_first(client):
+    scale = client.get(f"/v1/curricula/{AIE}").json()["grade_scale"]
+    assert list(scale)[:3] == ["O", "A+", "A"]
+    assert scale["F"] == 0
+
+
+def test_a_student_grades_courses_they_have_sat(client, candidate_id):
+    url = f"/v1/candidates/{candidate_id}/profile"
+    me = _as(candidate_id)
+    client.put(url, json={"curriculum_id": AIE, "semester": 3, "courses": ["22AIE202"]}, headers=me)
+    grades = {"22AIE112": "a+", "22AIE101": " B "}
+    saved = client.put(url, json={"course_grades": grades}, headers=me)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["course_grades"] == {"22AIE112": "A+", "22AIE101": "B"}
+    # The whole map each time: a course left out is no longer graded; a blank is no grade.
+    again = client.put(url, json={"course_grades": {"22AIE112": "O", "22AIE101": ""}}, headers=me)
+    assert again.json()["course_grades"] == {"22AIE112": "O"}
+
+
+def test_a_grade_off_the_scale_or_for_a_course_not_offered_is_refused(client, candidate_id):
+    url = f"/v1/candidates/{candidate_id}/profile"
+    me = _as(candidate_id)
+    client.put(url, json={"curriculum_id": AIE, "semester": 3}, headers=me)
+    off = client.put(url, json={"course_grades": {"22AIE112": "A++"}}, headers=me)
+    assert off.status_code == 422 and "A++" in off.text
+    other = client.put(url, json={"course_grades": {"23CSE203": "A"}}, headers=me)
+    assert other.status_code == 422 and "23CSE203" in other.text
+
+
+def test_grades_need_a_programme_and_go_when_it_changes(client, candidate_id):
+    url = f"/v1/candidates/{candidate_id}/profile"
+    me = _as(candidate_id)
+    assert client.put(url, json={"course_grades": {"22AIE112": "A"}}, headers=me).status_code == 422
+    client.put(url, json={"curriculum_id": AIE, "course_grades": {"22AIE112": "A"}}, headers=me)
+    moved = client.put(url, json={"curriculum_id": CSE}, headers=me).json()
+    assert moved["course_grades"] == {}
+
+
+def test_cgpa_is_kept_as_written_and_checked(client, candidate_id):
+    url = f"/v1/candidates/{candidate_id}/profile"
+    me = _as(candidate_id)
+    assert client.put(url, json={"cgpa": "8.42"}, headers=me).json()["cgpa"] == "8.42"
+    assert client.put(url, json={"cgpa": "84%"}, headers=me).json()["cgpa"] == "84%"
+    assert client.put(url, json={"cgpa": "eight"}, headers=me).status_code == 422
+    assert client.put(url, json={"cgpa": ""}, headers=me).json()["cgpa"] == ""
+
+
+def test_coursework_carries_each_grade_and_each_concepts_freshest_grade(client, candidate_id):
+    me = _as(candidate_id)
+    client.put(
+        f"/v1/candidates/{candidate_id}/profile",
+        json={
+            "curriculum_id": AIE,
+            "semester": 3,
+            "courses": ["22AIE202"],
+            "course_grades": {"22AIE112": "A+", "22AIE213": "O"},  # DSA 1; ML, added by hand
+        },
+        headers=me,
+    )
+    body = client.get(f"/v1/candidates/{candidate_id}/coursework", headers=me).json()
+    by_code = {c["code"]: c for c in body["courses"]}
+    assert by_code["22AIE112"]["grade"] == "A+" and by_code["22AIE112"]["grade_points"] == 0.9
+    assert by_code["22AIE202"]["grade"] == "" and by_code["22AIE202"]["grade_points"] is None
+    # A graded course outside the semesters sat is still read, after them.
+    assert body["courses"][-1]["code"] == "22AIE213"
+    assert "concept:decision_trees" in body["studied_concepts"]
+    graded = body["graded_concepts"]
+    assert graded["concept:decision_trees"]["grade"] == "O"
+    dsa = next(iter(_concepts(curricula_module.load_curricula()[AIE].courses["22AIE112"])))
+    assert graded[dsa]["grade_points"] == 0.9
+    assert all(cid in body["studied_concepts"] for cid in graded)

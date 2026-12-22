@@ -243,6 +243,13 @@ class StudentProfile(SQLModel, table=True):
     #: its courses and the electives they picked. Earlier semesters' courses
     #: are the curriculum's, not stored twice.
     courses: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    #: The CGPA the student confirmed, as they write it ("8.42", "84%"): read
+    #: off their resume by the welcome step, then theirs to change (2026-12-22).
+    cgpa: str = ""
+    #: `{course code: letter}` for courses already sat, from that curriculum,
+    #: on its grade scale (`curricula.grade_scale`). Where M06 starts a topic
+    #: in a student's first interviews; their answers take it from there.
+    course_grades: dict[str, str] = Field(default_factory=dict, sa_column=Column(JSON))
     weekly_goal: int = 3
     #: "HH:MM", local to the student. Empty means no reminder.
     reminder_time: str = ""
