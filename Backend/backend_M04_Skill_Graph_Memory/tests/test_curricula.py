@@ -361,7 +361,8 @@ def test_the_student_s_own_words_are_kept(client, candidate_id):
     assert client.put(url, json={"own_words": words}, headers=me).json()["own_words"] == words
     # Saving something else keeps them; the whole map replaces them.
     assert client.put(url, json={"weekly_goal": 4}, headers=me).json()["own_words"] == words
-    assert client.put(url, json={"own_words": {"self": "Ready."}}, headers=me).json()["own_words"] == {"self": "Ready."}
+    one = {"own_words": {"self": "Ready."}}
+    assert client.put(url, json=one, headers=me).json()["own_words"] == {"self": "Ready."}
     # Only the three questions, and a few sentences each.
     assert client.put(url, json={"own_words": {"mood": "x"}}, headers=me).status_code == 422
     assert client.put(url, json={"own_words": {"self": "x" * 501}}, headers=me).status_code == 422

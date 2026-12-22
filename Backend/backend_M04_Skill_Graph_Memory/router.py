@@ -550,7 +550,10 @@ class ProfileIn(BaseModel):
     #: The welcome's last page, in the student's own words (2026-12-22): the
     #: whole map, so an answer left out is cleared. Up to 500 characters each.
     own_words: (
-        dict[Literal["self", "weprepare", "help"], Annotated[str, StringConstraints(max_length=500)]]
+        dict[
+            Literal["self", "weprepare", "help"],
+            Annotated[str, StringConstraints(max_length=500)],
+        ]
         | None
     ) = None
     weekly_goal: int | None = Field(default=None, ge=1, le=7)
