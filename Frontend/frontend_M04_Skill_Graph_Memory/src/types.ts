@@ -165,6 +165,9 @@ export interface StudentProfile {
   course_grades: Record<string, string>;
   /** "No coding profile yet": the welcome's answer for a student with none (2026-12-22). */
   just_getting_started: boolean;
+  /** The welcome's last page, in the student's own words (2026-12-22): how they see
+   *  themselves, what they think of WePrepare, how they expect it to help. */
+  own_words: Partial<Record<"self" | "weprepare" | "help", string>>;
   weekly_goal: number;
   /** `HH:MM`, or empty for no reminder. */
   reminder_time: string;

@@ -32,7 +32,7 @@ from __future__ import annotations
 import uuid
 from datetime import date as date_type
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from ai_core import student_keys
 from ai_core.concepts import ConceptDomain
@@ -42,7 +42,7 @@ from ai_core.identity import Role, principal_from_headers
 from ai_core.modules_meta import module_status
 from ai_core.service import require_service
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlmodel import Session
 
 from . import ai_keys, retrieval, service, store
@@ -547,6 +547,15 @@ class ProfileIn(BaseModel):
     course_grades: dict[str, str] | None = Field(default=None, max_length=80)
     #: "No coding profile yet": the welcome's answer for a student with none.
     just_getting_started: bool | None = None
+    #: The welcome's last page, in the student's own words (2026-12-22): the
+    #: whole map, so an answer left out is cleared. Up to 500 characters each.
+    own_words: (
+        dict[
+            Literal["self", "weprepare", "help"],
+            Annotated[str, StringConstraints(max_length=500)],
+        ]
+        | None
+    ) = None
     weekly_goal: int | None = Field(default=None, ge=1, le=7)
     reminder_time: str | None = Field(default=None, pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
     #: True from the welcome step: stamps `onboarded_at` the first time.
@@ -567,6 +576,7 @@ class ProfileOut(BaseModel):
     cgpa: str = ""
     course_grades: dict[str, str] = {}
     just_getting_started: bool = False
+    own_words: dict[str, str] = {}
     weekly_goal: int
     reminder_time: str
     onboarded_at: datetime | None
@@ -583,6 +593,7 @@ def _profile_out(row, session: Session) -> ProfileOut:
     fields["course_grades"] = fields.get("course_grades") or {}
     fields["cgpa"] = fields.get("cgpa") or ""
     fields["just_getting_started"] = bool(fields.get("just_getting_started"))
+    fields["own_words"] = fields.get("own_words") or {}
     return ProfileOut(**fields, photo=photo.sha256 if photo else "")
 
 

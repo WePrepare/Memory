@@ -254,6 +254,11 @@ class StudentProfile(SQLModel, table=True):
     #: (the welcome's third milestone, 2026-12-22), so the team can find them
     #: and start them where they are.
     just_getting_started: bool = False
+    #: In the student's own words, from the welcome's last page (2026-12-22):
+    #: how they see themselves ("self"), what they think of WePrepare
+    #: ("weprepare") and how they expect it to help ("help"). Theirs, shown back
+    #: to them and read by the team; never scored.
+    own_words: dict[str, str] = Field(default_factory=dict, sa_column=Column(JSON))
     weekly_goal: int = 3
     #: "HH:MM", local to the student. Empty means no reminder.
     reminder_time: str = ""
