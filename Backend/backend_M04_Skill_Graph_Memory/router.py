@@ -35,6 +35,7 @@ from datetime import datetime
 from typing import Literal
 
 from ai_core import student_keys
+from ai_core.concepts import ConceptDomain
 from ai_core.db import get_session
 from ai_core.guard import candidate_guard
 from ai_core.identity import Role, principal_from_headers
@@ -46,7 +47,7 @@ from sqlmodel import Session
 
 from . import ai_keys, retrieval, service, store
 from .curricula import coursework as coursework_for
-from .curricula import load_curricula
+from .curricula import grade_scale, load_curricula
 from .models import RecordResult
 from .ontology import UnknownConcept, load
 from .store import ContendedMastery, NoConsent, ObservationIn, UnresolvableEvidence
@@ -206,7 +207,8 @@ def get_curriculum(curriculum_id: str) -> dict:
     curriculum = load_curricula().get(curriculum_id)
     if curriculum is None:
         raise HTTPException(status_code=404, detail=f"no curriculum {curriculum_id!r}")
-    return curriculum.document
+    # The letters a student may grade a course with, best first (2026-12-22).
+    return {**curriculum.document, "grade_scale": grade_scale(curriculum)}
 
 
 # ─────────────────────────────────────────────────────────────
@@ -539,6 +541,12 @@ class ProfileIn(BaseModel):
     semester: int | None = Field(default=None, ge=1, le=8)
     #: Codes from that curriculum: this semester's courses and chosen electives.
     courses: list[str] | None = Field(default=None, max_length=24)
+    #: As the student writes it: "8.42", "9", "84%". "" clears it.
+    cgpa: str | None = Field(default=None, pattern=r"^$|^\d{1,3}(\.\d{1,2})?%?$")
+    #: `{code: letter}`, the whole map: a course left out is no longer graded.
+    course_grades: dict[str, str] | None = Field(default=None, max_length=80)
+    #: "No coding profile yet": the welcome's answer for a student with none.
+    just_getting_started: bool | None = None
     weekly_goal: int | None = Field(default=None, ge=1, le=7)
     reminder_time: str | None = Field(default=None, pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
     #: True from the welcome step: stamps `onboarded_at` the first time.
@@ -556,6 +564,9 @@ class ProfileOut(BaseModel):
     curriculum_id: str
     semester: int | None
     courses: list[str]
+    cgpa: str = ""
+    course_grades: dict[str, str] = {}
+    just_getting_started: bool = False
     weekly_goal: int
     reminder_time: str
     onboarded_at: datetime | None
@@ -567,7 +578,12 @@ class ProfileOut(BaseModel):
 
 def _profile_out(row, session: Session) -> ProfileOut:
     photo = service.read_photo(session, row.candidate_id)
-    return ProfileOut(**row.model_dump(), photo=photo.sha256 if photo else "")
+    fields = row.model_dump()
+    # A row from before 2026-12-22 has NULL here until it is next saved.
+    fields["course_grades"] = fields.get("course_grades") or {}
+    fields["cgpa"] = fields.get("cgpa") or ""
+    fields["just_getting_started"] = bool(fields.get("just_getting_started"))
+    return ProfileOut(**fields, photo=photo.sha256 if photo else "")
 
 
 @router.get("/v1/candidates/{candidate_id}/profile", tags=["rights"], response_model=ProfileOut)
@@ -591,7 +607,7 @@ def write_profile(
     if "drives" in fields:
         # Soonest first, so "your next drive" is the first row everywhere.
         fields["drives"] = sorted(fields["drives"], key=lambda d: d["date"])
-    if "curriculum_id" in fields or "courses" in fields:
+    if "curriculum_id" in fields or "courses" in fields or "course_grades" in fields:
         _check_courses(session, candidate_id, fields)
     return _profile_out(
         service.write_profile(session, candidate_id, fields, onboarded=body.onboarded), session
@@ -817,7 +833,22 @@ def read_coursework(candidate_id: uuid.UUID, session: Session = Depends(get_sess
     student who has not said their programme or semester."""
     profile = service.read_profile(session, candidate_id)
     curriculum = load_curricula().get(profile.curriculum_id) if profile.curriculum_id else None
-    return coursework_for(curriculum, profile.semester, profile.year, list(profile.courses or []))
+    body = coursework_for(
+        curriculum,
+        profile.semester,
+        profile.year,
+        list(profile.courses or []),
+        dict(profile.course_grades or {}),
+    )
+    # A student with no coding profile yet said "just getting started" at the
+    # welcome (2026-12-22). With it, what coding platforms exercise: the
+    # ontology's DSA domain, the one M22's problem solving reads. M06 starts
+    # those a step easier; M22 plans Easy problems in every pattern first.
+    starting = bool(profile.just_getting_started)
+    body["just_getting_started"] = starting
+    coding = load().by_domain(ConceptDomain.dsa) if starting else []
+    body["coding_concepts"] = [c.id for c in coding]
+    return body
 
 
 def _check_courses(session: Session, candidate_id: uuid.UUID, fields: dict) -> None:
@@ -830,6 +861,10 @@ def _check_courses(session: Session, candidate_id: uuid.UUID, fields: dict) -> N
     curricula = load_curricula()
     if curriculum_id and curriculum_id not in curricula:
         raise HTTPException(status_code=422, detail=f"no curriculum {curriculum_id!r}")
+    if "course_grades" in fields:
+        _check_grades(curricula.get(curriculum_id) if curriculum_id else None, fields)
+    elif curriculum_id != current.curriculum_id:
+        fields["course_grades"] = {}
     if "courses" not in fields:
         if curriculum_id != current.curriculum_id:
             fields["courses"] = []
@@ -844,6 +879,29 @@ def _check_courses(session: Session, candidate_id: uuid.UUID, fields: dict) -> N
             detail=f"not in {curriculum_id}: {', '.join(unknown)}",
         )
     fields["courses"] = courses
+
+
+def _check_grades(curriculum, fields: dict) -> None:
+    """A grade starts a topic's difficulty in M06, so both halves are exact:
+    a course the curriculum has, and a letter on its scale (422 names which)."""
+    given = fields["course_grades"].items()
+    grades = {str(k): str(v).strip().upper() for k, v in given if str(v).strip()}
+    if grades and curriculum is None:
+        raise HTTPException(status_code=422, detail="course_grades need a curriculum_id")
+    if curriculum is None:
+        fields["course_grades"] = {}
+        return
+    unknown = [code for code in grades if code not in curriculum.courses]
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"not in {curriculum.id}: {', '.join(unknown)}")
+    scale = grade_scale(curriculum)
+    off = sorted({g for g in grades.values() if g not in scale})
+    if off:
+        raise HTTPException(
+            status_code=422,
+            detail=f"not a grade on this scale ({', '.join(scale)}): {', '.join(off)}",
+        )
+    fields["course_grades"] = grades
 
 
 @router.get("/v1/candidates/{candidate_id}/export", tags=["rights"])

@@ -158,6 +158,13 @@ export interface StudentProfile {
   semester: number | null;
   /** Course codes the student is taking this semester, electives included. */
   courses: string[];
+  /** As the student writes it ("8.42", "84%"), or "" (2026-12-22). */
+  cgpa: string;
+  /** `{course code: letter}` for courses already sat, on the curriculum's
+   *  `grade_scale`. M06 starts a topic's difficulty from it (2026-12-22). */
+  course_grades: Record<string, string>;
+  /** "No coding profile yet": the welcome's answer for a student with none (2026-12-22). */
+  just_getting_started: boolean;
   weekly_goal: number;
   /** `HH:MM`, or empty for no reminder. */
   reminder_time: string;
@@ -222,6 +229,9 @@ export interface Curriculum extends Omit<CurriculumSummary, "semesters"> {
   ontology_version: string;
   semesters: Semester[];
   electives: ElectiveBasket[];
+  /** The letters a course may be graded with, and their points, best first:
+   *  the college's own scale, or the UGC ten-point one (2026-12-22). */
+  grade_scale: Record<string, number>;
 }
 
 export type ProfileUpdate = Partial<

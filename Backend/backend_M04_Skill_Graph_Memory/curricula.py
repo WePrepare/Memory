@@ -29,6 +29,21 @@ log = logging.getLogger(__name__)
 
 CURRICULA_RELATIVE = Path("packages/knowledge/curricula")
 
+#: The ten-point letter grades of the UGC's Choice Based Credit System, which most
+#: Indian universities grade on, best first. A curriculum document that carries
+#: its own `grade_scale` (`{"letter": points}`) is read instead: the scale is the
+#: college's, and this is only what to assume when the college has not said.
+UGC_GRADE_SCALE: dict[str, float] = {
+    "O": 10,
+    "A+": 9,
+    "A": 8,
+    "B+": 7,
+    "B": 6,
+    "C": 5,
+    "P": 4,
+    "F": 0,
+}
+
 
 @dataclass(frozen=True)
 class Curriculum:
@@ -118,11 +133,27 @@ def reset_cache() -> None:
     _cache = None
 
 
+def grade_scale(curriculum: Curriculum | None) -> dict[str, float]:
+    """The letters a student may give for a course, and their points, best first."""
+    own = (curriculum.document.get("grade_scale") if curriculum is not None else None) or {}
+    scale = {str(k): float(v) for k, v in own.items()} or dict(UGC_GRADE_SCALE)
+    return dict(sorted(scale.items(), key=lambda kv: -kv[1]))
+
+
+def grade_points(grade: str, scale: dict[str, float]) -> float | None:
+    """A letter as a share of the scale's best grade (0-1), or None if it is not on it."""
+    top = max(scale.values(), default=0.0)
+    if grade not in scale or top <= 0:
+        return None
+    return round(scale[grade] / top, 3)
+
+
 def coursework(
     curriculum: Curriculum | None,
     semester: int | None,
     year: str,
     ticked: list[str],
+    grades: dict[str, str] | None = None,
 ) -> dict:
     """What a student's courses have taught so far, for a planner.
 
@@ -135,8 +166,16 @@ def coursework(
 
     Nothing is inferred beyond that: no curriculum, or no semester and not
     graduated, is an empty answer, and a planner then plans as it always did.
+
+    **Grades (2026-12-22).** `grades` is the student's own `{code: letter}`.
+    Each row carries its `grade` and `grade_points` (a share of the scale's
+    best grade), and a graded course the rows would not otherwise hold (an
+    elective from an earlier semester) is added after them. `graded_concepts`
+    is each concept's grade from the freshest graded course that teaches it:
+    where a planner starts that topic, never a measure of the student (M06
+    lets the answers move it).
     """
-    empty = {"semester": semester, "courses": [], "studied_concepts": []}
+    empty = {"semester": semester, "courses": [], "studied_concepts": [], "graded_concepts": {}}
     if curriculum is None:
         return {"curriculum_id": "", **empty}
     semesters = curriculum.document["semesters"]
@@ -148,23 +187,49 @@ def coursework(
     else:
         return {"curriculum_id": curriculum.id, **empty}
 
+    grades = grades or {}
+    scale = grade_scale(curriculum)
+
     def row(course: dict, number: int | None, now: bool) -> dict:
+        grade = grades.get(course["code"], "")
         return {
             "code": course["code"],
             "title": course["title"],
             "semester": number,
             "current": now,
             "concepts": [c["id"] for c in course["concepts"]],
+            "grade": grade,
+            "grade_points": grade_points(grade, scale) if grade else None,
         }
 
     courses = [row(c, semester, True) for c in current]
     for past in sorted(earlier, key=lambda s: -s["number"]):
         courses += [row(c, past["number"], False) for c in past["courses"]]
+    listed = {c["code"] for c in courses}
+    courses += [
+        row(curriculum.courses[code], None, False)
+        for code in grades
+        if code in curriculum.courses and code not in listed
+    ]
     courses = [c for c in courses if c["concepts"]]
     studied = list(dict.fromkeys(cid for c in courses for cid in c["concepts"]))
+    graded: dict[str, dict] = {}
+    for course in courses:
+        if course["grade_points"] is None:
+            continue
+        for cid in course["concepts"]:
+            graded.setdefault(
+                cid,
+                {
+                    "grade": course["grade"],
+                    "grade_points": course["grade_points"],
+                    "course": course["title"],
+                },
+            )
     return {
         "curriculum_id": curriculum.id,
         "semester": semester,
         "courses": courses,
         "studied_concepts": studied,
+        "graded_concepts": graded,
     }
