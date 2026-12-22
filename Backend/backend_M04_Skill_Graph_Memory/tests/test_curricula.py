@@ -332,3 +332,17 @@ def test_coursework_carries_each_grade_and_each_concepts_freshest_grade(client, 
     dsa = next(iter(_concepts(curricula_module.load_curricula()[AIE].courses["22AIE112"])))
     assert graded[dsa]["grade_points"] == 0.9
     assert all(cid in body["studied_concepts"] for cid in graded)
+
+
+def test_a_student_with_no_coding_profile_yet_says_so(client, candidate_id):
+    url = f"/v1/candidates/{candidate_id}/profile"
+    me = _as(candidate_id)
+
+    def said(**body) -> bool:
+        return client.put(url, json=body, headers=me).json()["just_getting_started"]
+
+    assert client.get(url, headers=me).json()["just_getting_started"] is False
+    assert said(just_getting_started=True) is True
+    # Saving something else keeps it; saying otherwise clears it.
+    assert said(weekly_goal=4) is True
+    assert said(just_getting_started=False) is False

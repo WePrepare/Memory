@@ -544,6 +544,8 @@ class ProfileIn(BaseModel):
     cgpa: str | None = Field(default=None, pattern=r"^$|^\d{1,3}(\.\d{1,2})?%?$")
     #: `{code: letter}`, the whole map: a course left out is no longer graded.
     course_grades: dict[str, str] | None = Field(default=None, max_length=80)
+    #: "No coding profile yet": the welcome's answer for a student with none.
+    just_getting_started: bool | None = None
     weekly_goal: int | None = Field(default=None, ge=1, le=7)
     reminder_time: str | None = Field(default=None, pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
     #: True from the welcome step: stamps `onboarded_at` the first time.
@@ -563,6 +565,7 @@ class ProfileOut(BaseModel):
     courses: list[str]
     cgpa: str = ""
     course_grades: dict[str, str] = {}
+    just_getting_started: bool = False
     weekly_goal: int
     reminder_time: str
     onboarded_at: datetime | None
@@ -578,6 +581,7 @@ def _profile_out(row, session: Session) -> ProfileOut:
     # A row from before 2026-12-22 has NULL here until it is next saved.
     fields["course_grades"] = fields.get("course_grades") or {}
     fields["cgpa"] = fields.get("cgpa") or ""
+    fields["just_getting_started"] = bool(fields.get("just_getting_started"))
     return ProfileOut(**fields, photo=photo.sha256 if photo else "")
 
 

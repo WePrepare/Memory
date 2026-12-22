@@ -163,6 +163,8 @@ export interface StudentProfile {
   /** `{course code: letter}` for courses already sat, on the curriculum's
    *  `grade_scale`. M06 starts a topic's difficulty from it (2026-12-22). */
   course_grades: Record<string, string>;
+  /** "No coding profile yet": the welcome's answer for a student with none (2026-12-22). */
+  just_getting_started: boolean;
   weekly_goal: number;
   /** `HH:MM`, or empty for no reminder. */
   reminder_time: string;

@@ -250,6 +250,10 @@ class StudentProfile(SQLModel, table=True):
     #: on its grade scale (`curricula.grade_scale`). Where M06 starts a topic
     #: in a student's first interviews; their answers take it from there.
     course_grades: dict[str, str] = Field(default_factory=dict, sa_column=Column(JSON))
+    #: The student said they have no coding profile yet, "just getting started"
+    #: (the welcome's third milestone, 2026-12-22), so the team can find them
+    #: and start them where they are.
+    just_getting_started: bool = False
     weekly_goal: int = 3
     #: "HH:MM", local to the student. Empty means no reminder.
     reminder_time: str = ""
