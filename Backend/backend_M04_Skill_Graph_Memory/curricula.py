@@ -133,9 +133,10 @@ def reset_cache() -> None:
     _cache = None
 
 
-#: The answer for a course a student sat but has no grade for yet, or doesn't remember (24 Dec audit,
-#: A14; the owner's call). It is an answer, not a skip: the grades step still needs one per course. It is
-#: on no scale, so it has no `grade_points`, never enters `graded_concepts` and never seeds a level in M06.
+#: The answer for a course a student sat but has no grade for yet, or doesn't
+#: remember (24 Dec audit, A14; the owner's call). It is an answer, not a skip:
+#: the grades step still needs one per course. It is on no scale, so it has no
+#: `grade_points`, never enters `graded_concepts` and never seeds a level in M06.
 NOT_GRADED = "NOT_GRADED"
 
 

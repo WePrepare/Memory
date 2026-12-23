@@ -288,7 +288,8 @@ def test_not_graded_yet_is_an_answer_that_never_seeds_a_level(client, candidate_
     url = f"/v1/candidates/{candidate_id}/profile"
     me = _as(candidate_id)
     client.put(url, json={"curriculum_id": AIE, "semester": 3, "courses": ["22AIE202"]}, headers=me)
-    saved = client.put(url, json={"course_grades": {"22AIE112": token, "22AIE101": "B"}}, headers=me)
+    grades = {"22AIE112": token, "22AIE101": "B"}
+    saved = client.put(url, json={"course_grades": grades}, headers=me)
     assert saved.status_code == 200, saved.text
     assert saved.json()["course_grades"] == {"22AIE112": token, "22AIE101": "B"}
     body = client.get(f"/v1/candidates/{candidate_id}/coursework", headers=me).json()
