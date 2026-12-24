@@ -282,7 +282,8 @@ export function SkillGraphPage() {
                 {mastery.data ? rows.length : "—"}
               </dt>
               <dd className="mt-0.5 text-xs text-ink-faint">
-                topics with evidence, of {mastery.data?.totals.in_ontology ?? "—"}
+                {/* A07 (24 Dec audit): "1 topic", never "1 topics". */}
+                {mastery.data && rows.length === 1 ? "topic" : "topics"} with evidence, of {mastery.data?.totals.in_ontology ?? "—"}
               </dd>
             </div>
             <div>

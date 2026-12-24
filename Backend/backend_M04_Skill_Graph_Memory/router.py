@@ -46,8 +46,8 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlmodel import Session
 
 from . import ai_keys, retrieval, service, store
+from .curricula import NOT_GRADED, grade_scale, load_curricula
 from .curricula import coursework as coursework_for
-from .curricula import grade_scale, load_curricula
 from .models import RecordResult
 from .ontology import UnknownConcept, load
 from .store import ContendedMastery, NoConsent, ObservationIn, UnresolvableEvidence
@@ -207,8 +207,13 @@ def get_curriculum(curriculum_id: str) -> dict:
     curriculum = load_curricula().get(curriculum_id)
     if curriculum is None:
         raise HTTPException(status_code=404, detail=f"no curriculum {curriculum_id!r}")
-    # The letters a student may grade a course with, best first (2026-12-22).
-    return {**curriculum.document, "grade_scale": grade_scale(curriculum)}
+    # The letters a student may grade a course with, best first (2026-12-22), and the answer
+    # for a course with no grade yet (24 Dec audit, A14), so a client never spells it itself.
+    return {
+        **curriculum.document,
+        "grade_scale": grade_scale(curriculum),
+        "not_graded": NOT_GRADED,
+    }
 
 
 # ─────────────────────────────────────────────────────────────
@@ -906,7 +911,7 @@ def _check_grades(curriculum, fields: dict) -> None:
     if unknown:
         raise HTTPException(status_code=422, detail=f"not in {curriculum.id}: {', '.join(unknown)}")
     scale = grade_scale(curriculum)
-    off = sorted({g for g in grades.values() if g not in scale})
+    off = sorted({g for g in grades.values() if g not in scale and g != NOT_GRADED})
     if off:
         raise HTTPException(
             status_code=422,

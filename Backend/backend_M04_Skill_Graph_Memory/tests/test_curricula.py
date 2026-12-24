@@ -280,6 +280,24 @@ def test_a_student_grades_courses_they_have_sat(client, candidate_id):
     assert again.json()["course_grades"] == {"22AIE112": "O"}
 
 
+def test_not_graded_yet_is_an_answer_that_never_seeds_a_level(client, candidate_id):
+    # 24 Dec audit, A14 (the owner's call): "Not graded yet / don't remember" is kept as given, and
+    # counts for nothing: no grade_points, nothing in graded_concepts.
+    token = client.get(f"/v1/curricula/{AIE}").json()["not_graded"]
+    assert token not in client.get(f"/v1/curricula/{AIE}").json()["grade_scale"]
+    url = f"/v1/candidates/{candidate_id}/profile"
+    me = _as(candidate_id)
+    client.put(url, json={"curriculum_id": AIE, "semester": 3, "courses": ["22AIE202"]}, headers=me)
+    grades = {"22AIE112": token, "22AIE101": "B"}
+    saved = client.put(url, json={"course_grades": grades}, headers=me)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["course_grades"] == {"22AIE112": token, "22AIE101": "B"}
+    body = client.get(f"/v1/candidates/{candidate_id}/coursework", headers=me).json()
+    dsa = next(c for c in body["courses"] if c["code"] == "22AIE112")
+    assert dsa["grade"] == token and dsa["grade_points"] is None
+    assert all(g["grade"] != token for g in body["graded_concepts"].values())
+
+
 def test_a_grade_off_the_scale_or_for_a_course_not_offered_is_refused(client, candidate_id):
     url = f"/v1/candidates/{candidate_id}/profile"
     me = _as(candidate_id)
