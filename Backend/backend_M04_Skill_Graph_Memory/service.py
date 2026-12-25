@@ -43,6 +43,7 @@ from .models import (
     MemoryFact,
     Observation,
     ObservationKind,
+    OutboxEvent,
     PendingObservation,
     ProfilePhoto,
     ProfileSummary,
@@ -881,6 +882,8 @@ def trajectory(
     statement = select(Observation).where(
         Observation.candidate_id == candidate_id,
         Observation.theta_eligible == True,  # noqa: E712
+        # A withdrawn answer is in the drawer, marked; it is not a point on the line.
+        Observation.retracted_at == None,  # noqa: E711
     )
     if concept_id is not None:
         statement = statement.where(Observation.concept_id == concept_id)
@@ -936,6 +939,13 @@ def _pending_for(session: Session, candidate_id: uuid.UUID) -> list[PendingObser
         for row in session.exec(select(PendingObservation)).all()
         if str(row.payload.get("candidate_id", "")) == str(candidate_id)
     ]
+
+
+def _events_for(session: Session, candidate_id: uuid.UUID) -> list[OutboxEvent]:
+    """`mastery.updated` rows: like the queue above, they name the candidate
+    only in the payload, which is how the delete used to miss them."""
+    named = OutboxEvent.payload["candidate_id"].as_string()  # type: ignore[index]
+    return list(session.exec(select(OutboxEvent).where(named == str(candidate_id))).all())
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1146,6 +1156,9 @@ def export_memory(session: Session, candidate_id: uuid.UUID) -> dict:
         ],
         "artifacts": dump(by_candidate(Artifact)),
         "facts": dump(by_candidate(MemoryFact)),
+        "note_runs": dump(by_candidate(DistillationRun)),
+        "session_summaries": dump(by_candidate(SessionProfileSnapshot)),
+        "mastery_events": dump(_events_for(session, candidate_id)),
         "retests": dump(by_candidate(RetestQueueItem)),
         "disputes": dump(by_candidate(Dispute)),
         "profile_summary": dump(
@@ -1195,6 +1208,10 @@ def delete_memory(session: Session, candidate_id: uuid.UUID) -> dict:
     for row in pending:
         session.delete(row)
     deleted[PendingObservation.__tablename__] = len(pending)
+    events = _events_for(session, candidate_id)
+    for event in events:
+        session.delete(event)
+    deleted[OutboxEvent.__tablename__] = len(events)
 
     for model in (
         Observation,
