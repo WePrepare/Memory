@@ -125,6 +125,24 @@ def plan(
     return sorted(steps, key=lambda s: s.concept_id)
 
 
+def replayed(concept_id: str, outcome: float, weight: float, hops: int) -> PropagationStep:
+    """The step a stored derived observation came from, from what it recorded.
+
+    `store.recompute` replays these. It cannot use the row's `theta_after`: that is where the
+    estimate stood at the time, with every answer that has since been withdrawn still in it.
+    """
+    up = outcome >= SUCCESS_THRESHOLD
+    return PropagationStep(
+        concept_id=concept_id,
+        hops=hops,
+        strength=weight / (DAMPING**hops),
+        d_theta=min(weight * SUCCESS_TRANSFER * (outcome - 0.5), SINGLE_UPDATE_CAP) if up else 0.0,
+        se_factor=SUCCESS_SE_FACTOR if up else 1.0 + weight * FAILURE_SE_TRANSFER,
+        weight=weight,
+        direction="up" if up else "down",
+    )
+
+
 def apply_clamps(
     step: PropagationStep,
     *,

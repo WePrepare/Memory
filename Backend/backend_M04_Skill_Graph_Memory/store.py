@@ -32,6 +32,7 @@ from __future__ import annotations
 import contextvars
 import logging
 import uuid
+from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -345,13 +346,25 @@ def _apply(session: Session, obs: ObservationIn, graph: Ontology) -> RecordResul
     theta_eligible = _is_theta_eligible(obs)
     mastery = _get_or_create_mastery(session, obs, graph)
 
-    posterior_theta, posterior_se, capped = mastery.theta, mastery.se, False
-    if theta_eligible:
-        response = _response_from(obs)
-        prior_count = _theta_eligible_count_this_session(session, obs)
-        posterior = update(mastery.theta, mastery.se, response, responses_this_session=prior_count)
-        posterior_theta, posterior_se = posterior.theta, posterior.se
+    capped = False
+    response = _response_from(obs) if theta_eligible else None
+    prior_count = _theta_eligible_count_this_session(session, obs) if theta_eligible else 0
+
+    def moved(row: Mastery) -> tuple[float, float, float]:
+        nonlocal capped
+        if response is None:
+            return row.theta, row.se, 0.0
+        posterior = update(row.theta, row.se, response, responses_this_session=prior_count)
         capped = posterior.local_dependence_capped
+        return posterior.theta, posterior.se, 0.0
+
+    posterior_theta, posterior_se = _swap_mastery(
+        session,
+        mastery,
+        moved,
+        observed_at=obs.observed_at,
+        direct=obs.counts_toward_n_direct,
+    )
 
     _write_observation(
         session,
@@ -362,15 +375,8 @@ def _apply(session: Session, obs: ObservationIn, graph: Ontology) -> RecordResul
         se_after=posterior_se,
         ontology_version=graph.version,
     )
-
-    _swap_mastery(
-        session,
-        mastery,
-        theta=posterior_theta,
-        se=posterior_se,
-        observed_at=obs.observed_at,
-        direct=obs.counts_toward_n_direct,
-    )
+    if obs.kind in ANSWERS and obs.counts_toward_n_direct:
+        _close_retests(session, obs, obs_id)
 
     propagated_to = _propagate(session, obs, graph, theta_eligible=theta_eligible)
 
@@ -522,14 +528,19 @@ def _get_or_create_mastery(session: Session, obs: ObservationIn, graph: Ontology
 def _swap_mastery(
     session: Session,
     mastery: Mastery,
+    moved: Callable[[Mastery], tuple[float, float, float]],
     *,
-    theta: float,
-    se: float,
     observed_at: datetime,
     direct: bool,
-    propagated_delta: float = 0.0,
-) -> None:
+) -> tuple[float, float]:
     """Compare-and-swap on `version`, three attempts, then raise (EC-4.15).
+
+    `moved` is asked again on every attempt: given the row as it stands, where
+    this observation takes it, as `(theta, se, propagated delta)`. A value
+    worked out once and written again after a lost race would put this
+    observation on top of the row as it was BEFORE the other one, and the other
+    student answer would be gone with nothing to show it. Returns the
+    `(theta, se)` that landed.
 
     `last_evidence_at` moves for DIRECT observations only. If propagated
     evidence reset the clock, a concept fed by its neighbours would never
@@ -539,6 +550,7 @@ def _swap_mastery(
     """
     for attempt in range(MAX_CAS_ATTEMPTS):
         expected = mastery.version
+        theta, se, propagated_delta = moved(mastery)
         values: dict = {
             "theta": theta,
             "se": min(se, SE_PRIOR),
@@ -573,7 +585,7 @@ def _swap_mastery(
         )
         if _persist_mastery(session, statement) == 1:
             session.expire(mastery)
-            return
+            return theta, values["se"]
 
         session.expire(mastery)
         refreshed = session.get(Mastery, (mastery.candidate_id, mastery.concept_id))
@@ -585,6 +597,17 @@ def _swap_mastery(
         f"lost {MAX_CAS_ATTEMPTS} compare-and-swap attempts on "
         f"{mastery.candidate_id}/{mastery.concept_id}"
     )
+
+
+def _inherit(
+    step: propagation.PropagationStep, theta: float, se: float, lifetime: float
+) -> tuple[float, float, float]:
+    """Where one inherited step takes a row: `(theta, se, delta)`. The write
+    and the recompute share it, so replaying a history lands where it did."""
+    d_theta, new_se, _ = propagation.apply_clamps(
+        step, current_se=se, lifetime_propagated=lifetime
+    )
+    return max(-4.0, min(4.0, theta + d_theta)), new_se, d_theta
 
 
 def _propagate(
@@ -674,7 +697,12 @@ def _propagate(
         if session.get(Observation, derived_id) is not None:
             continue
 
-        new_theta = max(-4.0, min(4.0, target.theta + d_theta))
+        def inherited(row: Mastery, step: propagation.PropagationStep = step):
+            return _inherit(step, row.theta, row.se, row.theta_propagated_total)
+
+        new_theta, new_se = _swap_mastery(
+            session, target, inherited, observed_at=obs.observed_at, direct=False
+        )
         _write_observation(
             session,
             derived,
@@ -683,15 +711,6 @@ def _propagate(
             theta_after=new_theta,
             se_after=new_se,
             ontology_version=graph.version,
-        )
-        _swap_mastery(
-            session,
-            target,
-            theta=new_theta,
-            se=new_se,
-            observed_at=obs.observed_at,
-            direct=False,
-            propagated_delta=d_theta,
         )
         touched.append(step.concept_id)
 
@@ -857,9 +876,8 @@ def recompute(
             theta, se = posterior.theta, posterior.se
             per_session[row.session_id] = seen + 1
         elif row.kind == ObservationKind.propagated:
-            delta = row.theta_after - theta
-            theta = row.theta_after
-            se = row.se_after
+            step = propagation.replayed(row.concept_id, row.outcome, row.weight, row.hops)
+            theta, se, delta = _inherit(step, theta, se, propagated_total)
             propagated_total += delta
 
         if row.counts_toward_n_direct:
@@ -909,6 +927,8 @@ def recompute(
         )
         session.commit()
 
+    # The next session's summary was built on the value this just replaced.
+    mark_profile_stale(session, candidate_id)
     session.expire(mastery)
     return session.get(Mastery, (candidate_id, concept_id))
 
@@ -952,6 +972,37 @@ def enqueue_retest(
     )
     session.add(item)
     return item
+
+
+#: What answers a question: a drill, a probe or a self-report is not a re-test.
+ANSWERS = frozenset(
+    {
+        ObservationKind.answer_scored,
+        ObservationKind.code_submitted,
+        ObservationKind.mcq_answered,
+    }
+)
+
+
+def _close_retests(session: Session, obs: ObservationIn, obs_id: uuid.UUID) -> None:
+    """A direct answer on a concept is the re-test every open request was for.
+
+    Only requests made before the answer: a late or replayed one from before a
+    dispute is not what the student was promised. Until 2026-12-25 nothing set
+    `resolved_at`, so a concept once queued stayed queued for good.
+    """
+    waiting = session.exec(
+        select(RetestQueueItem).where(
+            RetestQueueItem.candidate_id == obs.candidate_id,
+            RetestQueueItem.concept_id == obs.concept_id,
+            RetestQueueItem.resolved_at == None,  # noqa: E711
+        )
+    ).all()
+    for item in waiting:
+        if as_utc(item.created_at) <= obs.observed_at:
+            item.resolved_at = utcnow()
+            item.resolved_by_observation_id = obs_id
+            session.add(item)
 
 
 def mark_profile_stale(session: Session, candidate_id: uuid.UUID) -> None:
