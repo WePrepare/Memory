@@ -26,7 +26,7 @@ def test_the_shipped_ontology_is_phase_one_sized(graph):
     fails by construction, because M05 cannot seed 3+ calibrated items per
     concept that fast. 2026-10-29: 9 for reinforcement learning, from the RL
     course's syllabus, because a viva on it (M20) had nothing to file under."""
-    assert len(graph) == 323
+    assert len(graph) == 326
     domains = {str(c.domain) for c in graph.concepts.values()}
     assert domains == {
         "dsa", "cs_core", "communication", "ml",
@@ -212,11 +212,12 @@ def test_alias_keys_include_the_id_and_the_name(graph):
 
 
 def test_cpp_and_csharp_do_not_collapse_into_c(graph):
-    """The shared normaliser drops punctuation, so "C++" and "C#" ARE "c".
-    Neither may be an alias of anything but C, or the lint fails; the
-    spellings that survive normalising name them instead."""
+    """The shared normaliser drops punctuation, so "C++" and "C#" came out as
+    "c", and a posting asking for C++ got C questions until 2026-12-26."""
     assert graph.resolve("C") == "concept:c_language"
     assert graph.resolve("cpp") == "concept:cpp_language"
+    assert graph.resolve("C++") == graph.resolve("Modern C++") == "concept:cpp_language"
+    assert graph.resolve("C#") == graph.resolve("C# / .NET") == "concept:csharp_dotnet"
     assert graph.resolve("c sharp") == "concept:csharp_dotnet"
 
 

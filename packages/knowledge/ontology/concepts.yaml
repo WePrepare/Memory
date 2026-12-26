@@ -586,7 +586,7 @@ concepts:
     name: Processes and Threads
     domain: cs_core
     level: foundational
-    aliases: [process, thread, multithreading, process vs thread]
+    aliases: [operating system process, operating system processes, thread, multithreading, process vs thread]
     typical_question_time_s: 300
     prerequisites:
       - {id: concept:memory_management, strength: 0.4}
@@ -703,6 +703,7 @@ concepts:
     domain: cs_core
     level: intermediate
     aliases: [sql, select query, where clause, subquery, dbms queries]
+    facets: [filtering and sorting, joins, grouping and aggregates, subqueries and window functions, NULLs and correctness, changing data, query performance]
     typical_question_time_s: 480
     prerequisites:
       - {id: concept:relational_model, strength: 0.9}
@@ -875,7 +876,8 @@ concepts:
     name: HTTP and REST
     domain: cs_core
     level: intermediate
-    aliases: [http, rest api, http methods, status codes, restful]
+    aliases: [http, rest api, rest apis, http methods, status codes, restful, restful api]
+    facets: [methods and status codes, designing resources, authentication and security, caching and performance, "errors, versions and reliability", how HTTP works]
     typical_question_time_s: 420
     prerequisites:
       - {id: concept:tcp_vs_udp, strength: 0.6}
@@ -1022,7 +1024,8 @@ concepts:
     name: Testing and Debugging
     domain: cs_core
     level: intermediate
-    aliases: [unit test, test cases, debugging, edge cases, test driven development]
+    aliases: [unit test, unit tests, unit testing, test cases, debugging, edge cases, test driven development]
+    facets: [what to test, writing a good unit test, mocks and dependencies, test-driven development, finding a bug, keeping a suite healthy]
     typical_question_time_s: 360
     prerequisites:
       - {id: concept:functions_and_scope, strength: 0.6}
@@ -2466,7 +2469,7 @@ concepts:
     name: Modern C++
     domain: tooling
     level: intermediate
-    aliases: [cpp, c plus plus, cplusplus, modern cpp, stl, standard template library, raii, smart pointers, move semantics]
+    aliases: [cpp, c plus plus, c plus plus programming, cplusplus, modern cpp, stl, standard template library, raii, smart pointers, move semantics]
     facets: [RAII and smart pointers, the STL, move semantics, virtual functions, templates]
     typical_question_time_s: 300
     prerequisites:
@@ -2488,7 +2491,7 @@ concepts:
     name: C# and .NET
     domain: tooling
     level: intermediate
-    aliases: [csharp, c sharp, dotnet, dot net, net core, asp net, asp net core, net framework]
+    aliases: [csharp, c sharp, c sharp net, c sharp programming, dotnet, dot net, net core, asp net, asp net core, net framework]
     list_aliases: [net]
     facets: [the CLR and garbage collection, LINQ, async and tasks, ASP.NET Core services]
     typical_question_time_s: 240
@@ -2656,7 +2659,7 @@ concepts:
     name: MySQL
     domain: tooling
     level: intermediate
-    aliases: [mysql, innodb, mariadb, mysql replication]
+    aliases: [mysql, mysql schema, mysql schemas, mysql database, innodb, mariadb, mysql replication]
     facets: [InnoDB and clustered indexes, isolation in MySQL, replication, tuning a slow query]
     typical_question_time_s: 300
     prerequisites:
@@ -3183,15 +3186,16 @@ concepts:
     name: Stakeholder Communication
     domain: communication
     level: intermediate
-    aliases: [stakeholder management, stakeholder communication, client communication, business communication, presenting to non technical audiences, cross functional collaboration, relationship management, client relationship management, customer relationship management]
+    aliases: [stakeholder management, stakeholder communication, client communication, business communication, presenting to non technical audiences, cross functional collaboration, communication skills, confident communicator, confident communicators, confident communication]
     facets: [knowing what each audience needs, explaining technical work simply, bad news early, written updates]
+    list_aliases: [communication]
     typical_question_time_s: 240
 
   - id: concept:negotiation_and_persuasion
     name: Negotiation and Persuasion
     domain: communication
     level: intermediate
-    aliases: [negotiation, persuasion, objection handling, sales pitch, closing a deal, consultative selling, inside sales, sales conversion, sales targets, cold calling, lead generation, lead conversion, persuasive skills, persuasive communication, selling skills]
+    aliases: [negotiation, negotiation skills, persuasion, objection handling, persuasive skills, persuasive communication]
     facets: [understanding the other side, handling an objection, framing value, knowing your walk-away]
     typical_question_time_s: 240
 
@@ -3285,3 +3289,33 @@ concepts:
     aliases: [why this company, why this role, career goals, motivation, tell me about yourself, where do you see yourself]
     facets: [tell me about yourself, why this role, why this company, where you are heading]
     typical_question_time_s: 180
+
+  # ─── Selling (2026-12-26) ────────────────────────────────────────────────
+  # Sales, business-development and account postings ask for these by name, and
+  # they were being read as negotiation or as stakeholder communication.
+  - id: concept:selling_and_business_development
+    name: Selling and Business Development
+    domain: communication
+    level: foundational
+    list_aliases: [sales, selling]
+    aliases: [selling skills, sales skills, business development, business development skills, sales pitch, closing a deal, consultative selling, inside sales, field sales, direct sales, sales conversion, sales targets, sales environment, edtech sales, b2b sales, b2c sales, upselling]
+    facets: [finding out what the customer needs, presenting and demonstrating, closing and next steps, targets and pipeline, honesty and resilience]
+    typical_question_time_s: 240
+
+  - id: concept:lead_generation
+    name: Lead Generation
+    domain: communication
+    level: foundational
+    aliases: [lead generation, lead generation and prospecting, lead generation & prospecting, sales prospecting, digital leads, lead conversion, lead qualification, cold calling, cold emailing]
+    list_aliases: [prospecting, leads, outreach]
+    facets: [finding possible customers, first contact, qualifying a lead, following up, measuring the channels]
+    typical_question_time_s: 240
+
+  - id: concept:client_relationships
+    name: Client Relationships
+    domain: communication
+    level: intermediate
+    aliases: [relationship management, relationship building, client relationships, client relationship management, customer relationship management, account management, key account management, client retention, customer retention]
+    list_aliases: [referrals]
+    facets: [building trust, keeping customers, handling a complaint, growing an account and referrals]
+    typical_question_time_s: 240
