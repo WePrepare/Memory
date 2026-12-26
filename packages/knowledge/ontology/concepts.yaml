@@ -3183,7 +3183,7 @@ concepts:
     name: Stakeholder Communication
     domain: communication
     level: intermediate
-    aliases: [stakeholder management, stakeholder communication, client communication, business communication, presenting to non technical audiences, cross functional collaboration]
+    aliases: [stakeholder management, stakeholder communication, client communication, business communication, presenting to non technical audiences, cross functional collaboration, relationship management, client relationship management, customer relationship management]
     facets: [knowing what each audience needs, explaining technical work simply, bad news early, written updates]
     typical_question_time_s: 240
 
@@ -3191,7 +3191,7 @@ concepts:
     name: Negotiation and Persuasion
     domain: communication
     level: intermediate
-    aliases: [negotiation, persuasion, objection handling, sales pitch, closing a deal, consultative selling]
+    aliases: [negotiation, persuasion, objection handling, sales pitch, closing a deal, consultative selling, inside sales, sales conversion, sales targets, cold calling, lead generation, lead conversion, persuasive skills, persuasive communication, selling skills]
     facets: [understanding the other side, handling an objection, framing value, knowing your walk-away]
     typical_question_time_s: 240
 
