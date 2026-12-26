@@ -23,7 +23,6 @@ import math
 import uuid
 from datetime import datetime
 
-from ai_core.concepts import normalise_alias
 from ai_core.mastery import WEAK_CEILING, evaluate
 from ai_core.timeutil import utcnow
 from sqlalchemy import bindparam, text
@@ -54,7 +53,7 @@ from .models import (
     StudentAiKey,
     StudentProfile,
 )
-from .ontology import Ontology, load
+from .ontology import Ontology, load, normalise_alias
 from .store import enqueue_retest
 
 log = logging.getLogger(__name__)

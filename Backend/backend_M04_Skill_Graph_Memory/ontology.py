@@ -30,14 +30,28 @@ so `walk_up(C)` (what C depends on) follows edges *into* C, and `walk_down(C)`
 from __future__ import annotations
 
 import logging
+import re
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
-from ai_core.concepts import Concept, ConceptEdge, EdgeKind, normalise_alias
+from ai_core.concepts import Concept, ConceptEdge, EdgeKind
+from ai_core.concepts import normalise_alias as _normalise
 
 log = logging.getLogger(__name__)
+
+#: "C++" and "C#" are languages of their own, and the shared normaliser drops the signs that say
+#: so: both came out as "c", so a posting asking for C++ got C questions (26 December). Spelled
+#: out first.
+_PLUS_PLUS = re.compile(r"(?<![A-Za-z0-9])([A-Za-z])\+\+")
+_SHARP = re.compile(r"(?<![A-Za-z0-9])([A-Za-z])#")
+
+
+def normalise_alias(label: str) -> str:
+    """`ai_core`'s key for a label, with "C++" as "c plus plus" and "C#" as "c sharp"."""
+    return _normalise(_SHARP.sub(r"\1 sharp ", _PLUS_PLUS.sub(r"\1 plus plus ", label)))
+
 
 #: Searched upwards from this file, so the module works from Backend/ (uvicorn),
 #: from the repo root (pytest) and from a job runner without a path argument.
